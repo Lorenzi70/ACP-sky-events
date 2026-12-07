@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sky Events &amp; Comets</title>
+<!-- Sky Events & Comets for the ACP web UI (Doc Root\ac). Uses site.asp, skyevents.asp, pinstars.asp, arunscript.asp,
+     ACP's Schedule Astro-Imaging and Schedule Time Series tiddlers
+     and the Sky Chart data in ac\SkyChart\.   Marco Lorenzi - www.glitteringlights.com
+     Revision History:
+     14-Nov-26 mlo 1.0.1 - stops with a clear message if site.asp gives no location
+     14-Nov-26 mlo 1.1.0 - colours follow the ACP theme; minimum altitude slider (default = ACP minimum elevation);
+                           day details on calendar click; comet path sky map; COBS download status and refresh
+     14-Nov-26 mlo 1.1.1 - COBS Planner data: constellation, motion, brightness trend, magnitude basis
+     14-Nov-26 mlo 1.1.2 - a display error no longer shows as "skyevents.asp failed"; missing numbers shown as a dash
+     14-Nov-26 mlo 1.2.0 - Sky Calendar v1.0 (Moon/Planets) with the month's events beside it; Visible comets table
+                           (altitude curve, Sun/Moon elongation, motion); star chart with the camera field of view
+     14-Nov-26 mlo 1.3.0 - night chooser (up to one month ahead); comet list shows 5 rows and scrolls with fixed
+                           headers; chart: path date/days/hour controls (defaults optimised), PinPoint catalogue stars
+                           (pinstars.asp) with a magnitude slider, zoom and pan; larger altitude graph for the night
+     14-Nov-26 mlo 1.3.1 - the Data panel shows the error when skyevents.asp fails
+     15-Nov-26 mlo 1.4.0 - Data panel: COBS and ACP comet database dates only (MPC update buttons removed);
+                           Sky Calendar: click a day for its details below the calendar (no mouse-over box);
+                           comet detail: motion and PA, compact controls, zoom/pan on the chart, 10-day path,
+                           scale bar, no camera frame, short legend; night graph with hours, opens larger on hover
+     15-Nov-26 mlo 1.5.0 - aligned left like the other tiddlers; Sky Calendar: no Moon button, planet table always,
+                           morning times as +1, twilight bar (hover: details), cell enlarged on hover, daylight saving
+                           change shown; comets: any night, Rise/Set column, altitude popup from the table,
+                           visible = sunset to sunrise; detail: motion/PA on the right, light-curve popup, busy
+                           indicator, optional camera frame with a form; Update comet database (ACP) button
+     16-Nov-26 mlo 1.5.1-1.5.5 - page title removed (the tiddler shows it); twilight bar popup: time, twilight and Moon altitude under the mouse; Sky Calendar: times in two blocks, amateur astronomical twilight (Sun 12-15° below) in
+                           tables and graphs, no Moon-free bar or dark duration, no cell enlargement, plain event days;
+                           other nights fixed (skyevents.asp 1.5.1); chart: hover details for stars, deep sky, path
+                           and Scheduler targets; "computing" centred on the chart; comet panel shows its Scheduler
+                           plans; light curve with dates on the axis and the COBS values on hover; lunar eclipses
+                           (Meeus ch. 54) in the calendar, events and day details, Moon icon yellow = partial,
+                           amber = total as seen from the site; penumbral eclipses too (pale); eclipse times in the events
+                           list; Moon notes wrap under the Sun/Moon table; events coloured by kind (eclipses yellow,
+                           planets light purple, comets teal, meteors blue, clock change grey; Moon and own events plain; shaded per theme for contrast) with a key; daylight saving change listed
+                           list; events list: time and note under the title (two lines per event) 
+     20-Nov-26 mlo 1.5.6 - new Scheduler requests through ACP's Schedule Astro-Imaging / Time Series forms (target
+                           "CT <comet>" + their coordinate lookup) instead of cometplan.asp; trend curve in the
+                           comets table opens the large light curve; magnitude axis in 0.1/0.2/0.5/1 mag steps; Planets calendar:
+                           a day enlarged on mouse over with names, hours and planet times; constellation for
+                           other nights from skyevents.asp 
+     20-Nov-26 mlo 1.5.7 - chart deep sky from ac\ngcic.txt (NGC + IC, OpenNGC): symbol and colour by type, galaxies
+                           at their size and angle, hover shows id, common name, type, magnitude and size; star dots
+                           only from the PinPoint catalogue (Sky Chart stars for names, or as fallback); Scheduler
+                           target "CT 0107P" (5 digits) for numbered comets; Deep sky ≤ slider (default mag 12);
+                           all sliders compact and aligned
+     20-Nov-26 mlo 1.5.8 - comet panel: changing the chart date also updates the values, light curve and night graph
+                           on the right to that night (skyevents.asp?only=<comet>&date=) 
+     07-Dec-26 mlo 1.5.9 - Update comet database: the panel waits for the new MPCCOMET.mdb (10 s checks, 5 min),
+                           then shows its date and reloads; Scheduler buttons: comets that are also numbered
+                           minor planets go as "MP 04015" (107P = 4015 ...), comets not in ACP's comet database
+                           disable the buttons with the reason -->
+<style>
+html,body{background:transparent}
+body{margin:0;color:var(--text);font:14px/1.45 var(--font,"Segoe UI",Arial,sans-serif)}
+.wrap{max-width:1180px;margin:0;padding:0 0 12px;display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cols{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+h1{margin:0;font-size:24px;font-weight:600}
+h2{margin:0 0 10px;font-size:17px;font-weight:600}
+.muted{color:var(--muted)}.small{font-size:12px}
+button,input,select{font:inherit;color:var(--text)}
+.btn{min-height:34px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+.btn.primary{background:var(--comet);border-color:var(--comet);color:var(--solid)}
+.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,tr.c:focus-visible{outline:2px solid var(--event);outline-offset:2px}
+input[type=number],input[type=text],select{min-height:32px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);box-sizing:border-box;width:100%}
+input[type=range]{accent-color:var(--comet)}
+.num{font-variant-numeric:tabular-nums}
+.val{font-size:16px;font-weight:600;color:var(--comet);min-width:38px}
+.ev{display:grid;grid-template-columns:46px 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.scroll{overflow-x:auto}
+table.cm{width:100%;border-collapse:collapse;min-width:900px}
+table.cm th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:6px 8px;vertical-align:bottom;position:sticky;top:0;background:var(--panel);z-index:1;box-shadow:0 1px 0 var(--line)}
+.tblwrap{overflow:auto}
+.ctl{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-bottom:6px;font-size:12px}
+.ctl label{display:flex;gap:4px;align-items:center;color:var(--muted)}
+.ctl input[type=date],.ctl select{width:auto;min-height:26px;padding:0 4px;font-size:12px}
+.ctl .val{font-size:13px;min-width:2.6em}
+.ctl input[type=range]{width:84px;margin:0}
+.cbox{position:relative}
+.ov{position:absolute;top:6px;left:6px;display:grid;grid-template-columns:repeat(3,22px);gap:2px;opacity:.8}
+.ov:hover{opacity:1}
+.ov button{width:22px;height:22px;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--solid);color:var(--text);font:600 11px/1 inherit;cursor:pointer}
+#ngPop{display:none;position:fixed;z-index:20;background:var(--solid);border:1px solid var(--line);border-radius:8px;padding:10px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#ngPop table{border-collapse:collapse}#ngPop td,#ngPop th{padding:1px 10px 1px 0;text-align:left;font-weight:normal}#ngPop th{color:var(--muted)}
+.cbox.busy::before{content:"computing…";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:44px 18px 10px;min-width:90px;text-align:center;font-size:12px;color:var(--text);background:var(--solid);opacity:.9;border:1px solid var(--line);border-radius:8px;z-index:3}
+.cbox.busy::after{content:"";position:absolute;left:50%;top:50%;margin:-30px 0 0 -13px;width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--comet);border-radius:50%;animation:spin .8s linear infinite;z-index:4}
+#chTip{display:none;position:absolute;z-index:5;pointer-events:none;background:var(--solid);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;line-height:1.35;max-width:260px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+@keyframes spin{to{transform:rotate(360deg)}}
+#cam .cf{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:4px}
+#cam .cf label{display:flex;flex-direction:column;gap:2px;color:var(--muted)}
+#cam input[type=number]{min-height:26px;padding:0 4px;font-size:12px}
+.ag,.lcs{cursor:zoom-in;display:inline-block}
+#kdet{margin-top:8px;font-size:12px}
+#kdet table{border-collapse:collapse;margin-top:4px}
+#kcal #kdet td,#kcal #kdet th{padding:1px 10px 1px 0;text-align:left;font-weight:normal;position:static}
+#kdet th{color:var(--muted)}
+#kc td{cursor:pointer}
+#kbar svg{cursor:zoom-in}
+table.cm td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:middle}
+table.cm .r{text-align:right}
+table.cm .sub{display:block;font-size:12px;color:var(--muted);font-weight:normal}
+tr.c{cursor:pointer}tr.c:hover,tr.sel{background:var(--panel2)}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+pre{white-space:pre-wrap;font-size:12px;background:var(--panel2);padding:8px;border-radius:6px;max-height:260px;overflow:auto}
+.warn{color:var(--faint)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}
+/* Sky Calendar (scoped) */
+#kcal table{border-collapse:collapse}
+#kcal th{font-weight:normal;opacity:.8}
+#kcal td{vertical-align:top;position:relative;padding:0}
+#kcal .d{position:absolute;left:3px;top:1px}
+#kcal .lb{position:absolute;top:2px;font-size:.7em;font-weight:bold;white-space:nowrap}
+#kcal .mi{position:absolute;left:50%;top:50%}
+#kcal .mc{position:absolute;top:2px;right:3px}
+#kcal .rs{position:absolute;left:3px;right:3px;bottom:2px;display:flex;justify-content:space-between;opacity:.85}
+#kcal .bars{position:absolute;left:3px;bottom:3px}
+#kcal .k{display:inline-block;width:9px;height:9px;margin:0 3px 0 8px}
+#khd{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center;margin-bottom:4px}
+#khd select,#khd button{font:inherit;color:inherit;background:transparent;border:1px solid;cursor:pointer;padding:1px 4px;min-height:26px;border-radius:3px;width:auto}
+#khd button.off{opacity:.35}
+#khd option{color:#000;background:#fff}
+@media (max-width:640px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style><style id="kst"></style>
+</head>
+<body>
+<div class="wrap">
+  <div><div id="site" class="muted small">Reading site.asp...</div></div>
+  <div id="msg" class="panel" style="display:none"></div>
+
+  <div class="cols">
+    <div class="panel" id="kcal" style="flex:0 1 auto;min-width:0;max-width:100%">
+      <div id="khd"><b style="font-size:17px">Sky Calendar</b>
+        <span><button id="kbp">Planets</button> &nbsp;<button id="kt">Now</button> <button id="kp" aria-label="Previous month">&#9664;</button>
+        <select id="km" aria-label="Month"></select> <select id="ky" aria-label="Year"></select> <button id="kn" aria-label="Next month">&#9654;</button></span></div>
+      <table id="kc"></table>
+      <div style="font-size:.85em;margin-top:3px"><span id="klg"></span> <span id="kz" class="muted" style="font-size:.95em"></span></div>
+      <div id="kbar" style="margin-top:6px"></div>
+      <div id="kdet"></div>
+    </div>
+    <div class="panel" style="flex:1 1 280px;min-width:0">
+      <h2 id="evTitle" style="margin-bottom:2px">Events</h2><div id="evKey" class="small muted" style="margin-bottom:4px"></div><div id="events" class="muted">Loading...</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Visible comets</h2>
+      <div class="row" style="gap:6px"><span class="muted small">Night of</span><button class="btn" id="dPrev" aria-label="Previous night">&#9664;</button>
+        <input type="date" id="dDate" style="width:auto" aria-label="Night"><button class="btn" id="dNext" aria-label="Next night">&#9654;</button><button class="btn" id="dNow">Tonight</button></div></div>
+    <div id="tonight" class="muted small" style="margin-top:4px"></div>
+    <div class="ctl" style="margin:8px 0">
+      <label>Mag ≤ <input id="mag" type="range" min="6" max="16" step="0.5" aria-label="Brighter than magnitude"><span id="magTxt" class="val num"></span></label>
+      <label>Min alt <input id="alt" type="range" min="0" max="40" step="1" aria-label="Minimum altitude"><span id="altTxt" class="val num"></span></label>
+      <span class="muted" id="count"></span>
+    </div>
+    <div class="tblwrap" id="tblwrap"><table class="cm">
+      <thead><tr><th>Comet<span class="sub">constellation</span></th><th class="r">Magnitude<span class="sub">predicted / observed</span></th>
+        <th>Trend<span class="sub">next 30 days</span></th><th>Max altitude<span class="sub">sunset → sunrise</span></th><th>Rise / Set<span class="sub">+1 next day</span></th>
+        <th class="r">Sun<span class="sub">elongation</span></th><th class="r">Moon<span class="sub">elongation / phase</span></th><th class="r">Motion<span class="sub">position angle</span></th></tr></thead>
+      <tbody id="comets"></tbody></table></div>
+    <div class="muted small" id="src" style="margin-top:6px"></div>
+  </div>
+
+  <div class="panel" id="detail" style="display:none"></div>
+
+  <div class="panel">
+    <h2>Data</h2>
+    <div class="row" style="justify-content:space-between"><div id="dataInfo" class="kv"></div><div class="row" style="gap:6px"><button class="btn" id="refC">Download COBS data now</button><button class="btn" id="updC">Update comet database (ACP)</button></div></div>
+  </div>
+</div>
+
+<script>
+// ======================= SETTINGS =======================
+var MAG      = 12;         // default magnitude limit
+var ROWS     = 5;          // comet rows shown before the list scrolls
+var STAR_MAG = 9;          // default faintest catalogue star on the chart
+var DEEP_MAG = 12;         // default faintest deep-sky object on the chart
+var SPANS    = [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72, 96, 120, 144, 168, 240, 336, 480, 720, 1080, 1440];   // path lengths offered, hours
+var FALLBACK = "dark";     // colours when the ACP page cannot be read: dark | light
+var CHART_W  = 760;        // star chart width, px (shrinks on narrow screens)
+// -- Sky Calendar (as in Sky Calendar v1.0; site, time zone and colours come from site.asp and the ACP theme)
+var MOON = true, PLANETS = false;     // layers shown at start (also switchable with the buttons)
+var MONDAY = true;                    // week starts on Monday
+var CELL_W = 74, CELL_H = 76;         // grid cell size, px
+var FIT = true;                       // shrink the grid to fit narrow screens
+var RISESET = true;                   // moonrise/moonset in the cells (Moon-only view)
+var H = 22;                           // local hour of the phase icon
+var INFO_H = 23;                      // local hour for illumination/age/altitude in the details box
+var SOUTH = 'auto';                   // southern-hemisphere Moon icons: true / false / 'auto'
+var SIZE = 34, MSIZE = 20;            // Moon icon sizes, px
+var LIT = '#eee', DARK = '#2a2a2a';   // Moon icon colours
+var TFONT = '.7em';                   // rise/set font size
+var FROM = 17, TO = 7;                // planet bar span, local hours
+var CAL_MINALT = 15;                  // planet bars: minimum altitude, degrees
+var DARKSUN = -18, TWISUN = -6;       // Sun altitude for astronomical dark / for twilight visibility
+var PL = [                            // name, short, colour, show (1 / 0)
+ ['Mercury','Me','#5fd068',1],['Venus','Ve','#d0d4dc',1],['Mars','Ma','#ff5040',1],['Jupiter','Ju','#ffe14d',1],
+ ['Saturn','Sa','#ff9a3c',1],['Uranus','Ur','#2ec4b6',1],['Neptune','Ne','#4a7dff',1],['Pluto','Pl','#c08cff',1]];
+// ========================================================
+
+var S = { mag: MAG, alt: 20, data: null, sel: null, cfg: null, obs: {}, chart: {}, date: "", starMag: STAR_MAG, deepMag: DEEP_MAG };
+var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], C = {};
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function getJSON(u) { return fetch(u, { credentials: "same-origin", cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); }); }
+function msg(t) { $("msg").style.display = t ? "" : "none"; $("msg").innerHTML = t || ""; }
+function fx(v, d) { return v == null ? "&mdash;" : Number(v).toFixed(d); }
+function dlab(s) { return +s.substr(8, 2) + " " + MON[+s.substr(5, 2) - 1]; }
+
+// ---- Colours from the ACP theme around the tiddler ----
+function rgb(s) { var m = /rgba?\(([^)]+)\)/.exec(s || ""); if (!m) return null; var p = m[1].split(","); return p.length > 3 && +p[3] == 0 ? null : [+p[0], +p[1], +p[2]]; }
+function mix(a, b, t) { return "rgb(" + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(",") + ")"; }
+function theme() {
+  var bg = null, fg = null, font = "";
+  try {
+    var fe = window.frameElement, P = parent, el = fe;
+    while (el && el.nodeType == 1 && !(bg = rgb(P.getComputedStyle(el).backgroundColor))) el = el.parentNode;
+    var cs = P.getComputedStyle(fe.parentNode); fg = rgb(cs.color); font = cs.fontFamily;
+  } catch (e) {}
+  if (!bg) bg = FALLBACK == "light" ? [236, 239, 245] : [14, 22, 38];
+  if (!fg) fg = (bg[0] * 299 + bg[1] * 587 + bg[2] * 114) / 1000 > 128 ? [20, 27, 43] : [233, 237, 245];
+  var dark = (bg[0] * 299 + bg[1] * 587 + bg[2] * 114) / 1000 < 128, red = fg[0] > 1.8 * fg[1] && fg[0] > 1.8 * fg[2];
+  var A = red ? { comet: "#FF7A6B", event: "#F0A08A", bright: "#FFC2B8", faint: "#E0563F" }
+        : dark ? { comet: "#F2B544", event: "#86B8FF", bright: "#86B8FF", faint: "#F29B4C" }
+               : { comet: "#9A5B00", event: "#1D5BBF", bright: "#1D5BBF", faint: "#B54708" };
+  C = { text: "rgb(" + fg + ")", solid: "rgb(" + bg + ")", panel: mix(bg, fg, .05), panel2: mix(bg, fg, .1), line: mix(bg, fg, .22),
+        muted: mix(fg, bg, .3), bgA: bg, fgA: fg, dark: dark, red: red, night: dark ? mix(bg, fg, .12) : mix(bg, fg, .2),
+        sky: red ? "#000000" : dark ? mix(bg, [0, 0, 0], .5) : "#ffffff", star: red ? "#ff3030" : dark ? "#ffffff" : "#000000" };
+  for (var k in A) C[k] = A[k];
+  var r = document.documentElement.style;
+  for (k in C) if (typeof C[k] == "string") r.setProperty("--" + k, C[k]);
+  if (font) r.setProperty("--font", font);
+  r.colorScheme = dark || red ? "dark" : "light";   // native date boxes and scroll bars follow the theme
+  return JSON.stringify([bg, fg, font]);
+}
+var themeSig = theme();
+setInterval(function () { if (document.hidden) return; var s = theme(); if (s != themeSig) { themeSig = s; if (window.Cal) Cal.draw(); if (S.data) render(); if (S.evKey) monthEvents(+S.evKey.substr(0, 4), +S.evKey.substr(5)); } }, 3000);
+
+// ---- Start: site from site.asp ----
+getJSON("site.asp").then(function (s) {
+  if (s.lat == null || s.lon == null) { msg("site.asp did not return a latitude/longitude. It returned: <pre>" + esc(JSON.stringify(s)) + "</pre>"); return; }
+  S.site = s;
+  S.alt = s.minElev != null ? Math.max(0, Math.min(40, Math.round(s.minElev))) : 20;
+  $("alt").value = S.alt; $("altTxt").textContent = S.alt + "°";
+  $("site").innerHTML = esc(s.name || "Observatory") + ", " + (+s.lat).toFixed(2) + "°, " + (+s.lon).toFixed(2) + "°, " + esc(s.tzLabel || "") +
+    (s.minElev != null ? ", ACP minimum elevation " + s.minElev + "°" : "") + (s.warn && s.warn.length ? ' <span class="warn">(' + esc(s.warn.join("; ")) + ")</span>" : "");
+  window.Cal = SkyCal(s, monthEvents);
+  nightPicker();
+  load();
+}).catch(function (e) { msg("Could not read site.asp (" + esc(e.message) + ")."); });
+schedLoad();
+status();
+
+$("mag").value = S.mag; $("magTxt").textContent = S.mag.toFixed(1);
+$("mag").oninput = function () { $("magTxt").textContent = (+this.value).toFixed(1); };
+$("mag").onchange = function () { S.mag = +this.value; load(); if (window.Cal) monthEvents(Cal.Y, Cal.M); };
+$("alt").oninput = function () { $("altTxt").textContent = this.value + "°"; };
+$("alt").onchange = function () { S.alt = +this.value; S.chart = {}; S.ch = null; load(); };
+
+// ---- Night chooser: tonight or any later night (after the COBS range: ACP comet database only) ----
+function ymd(d) { return d.getUTCFullYear() + "-" + ("0" + (d.getUTCMonth() + 1)).slice(-2) + "-" + ("0" + d.getUTCDate()).slice(-2); }
+function nightPicker() {
+  var n = new Date(Date.now() + (S.site.utcOffset || 0) * 36e5); if (n.getUTCHours() < 12) n = new Date(n.getTime() - 864e5);
+  var t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()), mx = new Date(t); mx.setUTCMonth(mx.getUTCMonth() + 1);
+  S.tonight = ymd(new Date(t)); S.date = S.tonight;
+  var el = $("dDate"); el.min = S.tonight; el.value = S.date;
+  function go(v) { if (!v || v < S.tonight) v = S.tonight; S.date = el.value = v; S.chart = {}; S.ch = null; upd(); load(); }
+  function step(k) { var d = new Date(Date.parse(S.date + "T00:00:00Z") + k * 864e5); go(ymd(d)); }
+  function upd() { $("dPrev").disabled = S.date <= S.tonight; $("dNow").disabled = S.date == S.tonight; }
+  el.onchange = function () { go(el.value); }; $("dPrev").onclick = function () { step(-1); }; $("dNext").onclick = function () { step(1); };
+  $("dNow").onclick = function () { go(S.tonight); }; upd();
+}
+
+function load(refresh) {
+  $("count").textContent = refresh ? "Downloading COBS data..." : "Computing...";
+  getJSON("skyevents.asp?mag=" + S.mag + "&minalt=" + S.alt + (S.date ? "&date=" + S.date : "") + (refresh ? "&refresh=1" : ""))
+    .then(function (d) {
+      if (d.error) { msg(esc(d.error)); return; }
+      S.data = d; msg(S.note || "");
+      try { render(); } catch (e) { msg("Display error: " + esc(e.message) + "."); }
+      status();
+    }, function (e) { msg("skyevents.asp failed (" + esc(e.message) + ")."); });
+}
+
+// ================= Sky Calendar v1.0 (Marco Lorenzi), site and time zone from site.asp =================
+function SkyCal(site, onMonth) {
+  var LAT = +site.lat, LON = +site.lon, TT = site.tzTable || [];
+  function $k(i) { return document.getElementById('k' + i); }
+  // ---- site time zone: site.asp offset table (DST included); dates outside it are shifted by whole years,
+  //      rounded to whole weeks so "first Sunday of October" rules land on the right day
+  var YR = 365.2425 * 864e5, WK = 7 * 864e5;
+  function off(t) {
+    if (!TT.length) return (site.utcOffset || 0) * 36e5;
+    var a = TT[0][0], b = a + 425 * 864e5, n = 0;
+    function sh(k) { return t + Math.round(k * YR / WK) * WK; }
+    while (sh(n) < a) n++; while (sh(n) > b) n--; t = sh(n);
+    var o = TT[0][1]; for (var i = 0; i < TT.length && TT[i][0] <= t; i++) o = TT[i][1];
+    return o * 36e5;
+  }
+  function utc(Y, M, d, h) { var u = Date.UTC(Y, M, d, h || 0); return u - off(u - off(u)); }
+  function hm(t) { if (t == null) return '--:--'; var l = new Date(t + off(t)); return ('0' + l.getUTCHours()).slice(-2) + ':' + ('0' + l.getUTCMinutes()).slice(-2); }
+  // ---- Sun and Moon (Meeus, low precision: phases ~5 min, rise/set ~1-2 min)
+  var s = Math.sin, co = Math.cos, r = Math.PI / 180;
+  function moon(t) {
+    var J = t / 864e5 + 2440587.5 - 2451545, T = J / 36525;
+    var D = (297.8501921 + 445267.1114034 * T) * r, Ms = (357.5291092 + 35999.0502909 * T) * r, Mm = (134.9633964 + 477198.8675055 * T) * r, F = (93.272095 + 483202.0175233 * T) * r;
+    var lm = 218.3164477 + 481267.88123421 * T + 6.288774 * s(Mm) + 1.274027 * s(2 * D - Mm) + 0.658314 * s(2 * D) + 0.213618 * s(2 * Mm) - 0.185116 * s(Ms) - 0.114332 * s(2 * F)
+      + 0.058793 * s(2 * D - 2 * Mm) + 0.057066 * s(2 * D - Ms - Mm) + 0.053322 * s(2 * D + Mm) + 0.045758 * s(2 * D - Ms) - 0.040923 * s(Ms - Mm) - 0.03472 * s(D) - 0.030383 * s(Ms + Mm);
+    var bm = 5.128122 * s(F) + 0.280602 * s(Mm + F) + 0.277693 * s(Mm - F) + 0.173237 * s(2 * D - F) + 0.055413 * s(2 * D - Mm + F) + 0.046271 * s(2 * D - Mm - F);
+    var ls = 280.46646 + 36000.76983 * T + 1.914602 * s(Ms) + 0.019993 * s(2 * Ms);
+    return { e: ((lm - ls) % 360 + 360) % 360, l: lm * r, b: bm * r, J: J };
+  }
+  // ---- Planets: JPL approximate Keplerian elements (valid 1800-2050, ~1 arcmin; Pluto from the older JPL table)
+  var EL = [
+   [0.38709927,0.00000037,0.20563593,0.00001906,7.00497902,-0.00594749,252.25032350,149472.67411175,77.45779628,0.16047689,48.33076593,-0.12534081],
+   [0.72333566,0.00000390,0.00677672,-0.00004107,3.39467605,-0.00078890,181.97909950,58517.81538729,131.60246718,0.00268329,76.67984255,-0.27769418],
+   [1.52371034,0.00001847,0.09339410,0.00007882,1.84969142,-0.00813131,-4.55343205,19140.30268499,-23.94362959,0.44441088,49.55953891,-0.29257343],
+   [5.20288700,-0.00011607,0.04838624,-0.00013253,1.30439695,-0.00183714,34.39644051,3034.74612775,14.72847983,0.21252668,100.47390909,0.20469106],
+   [9.53667594,-0.00125060,0.05386179,-0.00050991,2.48599187,0.00193609,49.95424423,1222.49362201,92.59887831,-0.41897216,113.66242448,-0.28867794],
+   [19.18916464,-0.00196176,0.04725744,-0.00004397,0.77263783,-0.00242939,313.23810451,428.48202785,170.95427630,0.40805281,74.01692503,0.04240589],
+   [30.06992276,0.00026291,0.00859048,0.00005105,1.77004347,0.00035372,-55.12002969,218.45945325,44.96476227,-0.32241464,131.78422574,-0.00508664],
+   [39.48211675,-0.00031596,0.24882730,0.00005170,17.14001206,0.00004818,238.92903833,145.20780515,224.06891629,-0.04062942,110.30393684,-0.01183482]];
+  var EE = [1.00000261,0.00000562,0.01671123,-0.00004392,-0.00001531,-0.01294668,100.46457166,35999.37244981,102.93768193,0.32327364,0,0];
+  function helio(q, T) {
+    var a = q[0] + q[1] * T, e = q[2] + q[3] * T, I = (q[4] + q[5] * T) * r, L = q[6] + q[7] * T, w = q[8] + q[9] * T, O = (q[10] + q[11] * T) * r;
+    var M = ((L - w) % 360) * r, om = w * r - O, E = M + e * s(M);
+    for (var k = 0; k < 6; k++) E -= (E - e * s(E) - M) / (1 - e * co(E));
+    var xp = a * (co(E) - e), yp = a * Math.sqrt(1 - e * e) * s(E), cw = co(om), sw = s(om), cO = co(O), sO = s(O), cI = co(I), sI = s(I);
+    return [(cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp, (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp, sw * sI * xp + cw * sI * yp];
+  }
+  function mag(i, R, D, ph) {   // visual magnitude, Mallama and Hilton 2018 (Saturn without rings)
+    var b = 5 * Math.log10(R * D), p = Math.pow;
+    if (i == 0) return b - 0.613 + 6.328e-2 * ph - 1.6336e-3 * ph * ph + 3.3644e-5 * p(ph, 3) - 3.4265e-7 * p(ph, 4) + 1.6893e-9 * p(ph, 5) - 3.0334e-12 * p(ph, 6);
+    if (i == 1) return b - 4.384 - 1.044e-3 * ph + 3.687e-4 * ph * ph - 2.814e-6 * p(ph, 3) + 8.938e-9 * p(ph, 4);
+    if (i == 2) return b - 1.601 + 2.267e-2 * ph - 1.302e-4 * ph * ph;
+    if (i == 3) return b - 9.395 - 3.7e-4 * ph + 6.16e-4 * ph * ph;
+    if (i == 4) return b - 8.95 + 0.026 * ph;
+    return b + (i == 5 ? -7.11 : i == 6 ? -7.00 : -1.01 + 0.041 * ph);
+  }
+  function altOf(l, b, J) {
+    var ep = 23.4393 * r, ra = Math.atan2(s(l) * co(ep) - Math.tan(b) * s(ep), co(l)), de = Math.asin(s(b) * co(ep) + co(b) * s(ep) * s(l));
+    var ha = (280.46061837 + 360.98564736629 * J + LON) * r - ra;
+    return Math.asin(s(LAT * r) * s(de) + co(LAT * r) * co(de) * co(ha)) / r;
+  }
+  function sky(t, full) {
+    var J = t / 864e5 + 2440587.5 - 2451545, T = J / 36525, pr = 1.3969713 * T * r;
+    var E = helio(EE, T), R = Math.hypot(E[0], E[1], E[2]), ls = Math.atan2(-E[1], -E[0]) + pr, m = moon(t);
+    var o = { sun: { l: ls, alt: altOf(ls, 0, J) }, moon: { l: m.l, b: m.b, e: m.e }, p: [] };
+    for (var i = 0; i < PL.length; i++) {
+      var P = helio(EL[i], T), x = P[0] - E[0], y = P[1] - E[1], z = P[2] - E[2], D = Math.hypot(x, y, z), l = Math.atan2(y, x) + pr, bb = Math.asin(z / D);
+      var q = { l: l, b: bb, alt: altOf(l, bb, J) };
+      if (full) { var rr = Math.hypot(P[0], P[1], P[2]), ph = Math.acos(Math.max(-1, Math.min(1, (rr * rr + D * D - R * R) / (2 * rr * D)))) / r;
+        q.D = D; q.el = Math.acos(co(bb) * co(l - ls)) / r; q.mag = mag(i, rr, D, ph); }
+      o.p.push(q);
+    }
+    return o;
+  }
+  function w(x) { return ((x / r) % 360 + 540) % 360 - 180; }
+  function events(a, b, c) {
+    var ev = [];
+    for (var i = 0; i < PL.length; i++) { if (!PL[i][3]) continue;
+      var N = PL[i][0], p0 = b.p[i], p1 = c.p[i], d0 = w(p0.l - b.sun.l), d1 = w(p1.l - c.sun.l);
+      if (i > 1) { var o0 = w(p0.l - b.sun.l - Math.PI), o1 = w(p1.l - c.sun.l - Math.PI); if (o0 * o1 <= 0 && o0 != o1 && Math.abs(o0) < 10) ev.push({ i: i, s: '☍', t: N + ' at opposition' }); }
+      if (d0 * d1 < 0 && Math.abs(d0) < 10) ev.push({ i: i, s: '☌', t: N + (i < 2 ? (p0.D < 1 ? ' inferior' : ' superior') : '') + ' conjunction with the Sun' });
+      if (i < 2 && p0.el > a.p[i].el && p0.el >= p1.el) ev.push({ i: i, s: 'GE', t: N + ' greatest elongation ' + (d0 > 0 ? 'east (evening) ' : 'west (morning) ') + p0.el.toFixed(1) + '°' });
+      var m0 = w(b.moon.l - p0.l), m1 = w(c.moon.l - p1.l);
+      if (m0 < 0 && m1 >= 0 && m1 - m0 < 40) { var f = -m0 / (m1 - m0), sp = Math.abs(b.moon.b + f * (c.moon.b - b.moon.b) - p0.b - f * (p1.b - p0.b)) / r;
+        if (sp < 6) ev.push({ i: i, s: '☾', t: 'Moon ' + sp.toFixed(1) + '° from ' + N }); }
+      for (var j = i + 1; j < PL.length; j++) { if (!PL[j][3]) continue;
+        var q0 = w(p0.l - b.p[j].l), q1 = w(p1.l - c.p[j].l);
+        if (q0 * q1 < 0 && Math.abs(q0) < 10) { var g = -q0 / (q1 - q0), sp2 = Math.abs(p0.b + g * (p1.b - p0.b) - b.p[j].b - g * (c.p[j].b - b.p[j].b)) / r;
+          if (sp2 < 3) ev.push({ i: i, s: '☌' + PL[j][1], t: N + ' – ' + PL[j][0] + ' ' + sp2.toFixed(1) + '°' }); }
+      }
+    }
+    return ev;
+  }
+  var STEP = 6e5, NS = 145, K0 = (FROM - 12) * 6, K1 = (TO + 12) * 6;
+  function cross(S2, t0, f, up) { for (var k = 1; k < S2.length; k++) { var v0 = f(S2[k - 1]), v1 = f(S2[k]);
+    if (up ? (v0 < 0 && v1 >= 0) : (v0 >= 0 && v1 < 0)) return t0 + (k - 1 + v0 / (v0 - v1)) * STEP; } return null; }
+  function build(Y, M) {
+    var n = new Date(Date.UTC(Y, M + 1, 0)).getUTCDate(), nn = [], outD = [];
+    for (var d = 0; d <= n + 1; d++) nn[d] = sky(utc(Y, M, d, 12), true);
+    for (d = 1; d <= n; d++) {
+      var t0 = utc(Y, M, d, 12), S2 = [];
+      for (var k = 0; k < NS; k++) S2.push(sky(t0 + k * STEP));
+      var mid = sky(utc(Y, M, d + 1, 0), true), sun = function (o) { return o.sun.alt - DARKSUN; };
+      var day = { S: S2, ev: events(nn[d - 1], nn[d], nn[d + 1]), pl: [], dusk: cross(S2, t0, sun, false), dawn: cross(S2, t0, sun, true), ill: (1 - co(mid.moon.e * r)) / 2 };
+      for (var i = 0; i < PL.length; i++) {
+        var q = { dark: 0, w0: null, w1: null, mx: -90, tmx: null, ta: -90, tr: null, mag: mid.p[i].mag, el: mid.p[i].el };
+        for (k = 0; k < NS; k++) { var o = S2[k], al = o.p[i].alt, tk = t0 + k * STEP;
+          if (o.sun.alt < DARKSUN && al > CAL_MINALT) q.dark += 1 / 6;
+          if (o.sun.alt < TWISUN && al > CAL_MINALT) { if (q.w0 == null) q.w0 = tk; q.w1 = tk; }
+          if (o.sun.alt < TWISUN && al > q.mx) { q.mx = al; q.tmx = tk; }
+          if (al > q.ta) { q.ta = al; q.tr = tk; } }
+        (function (i) { var fa = function (o) { return o.p[i].alt; }; q.rise = cross(S2, t0, fa, true); q.set = cross(S2, t0, fa, false); })(i);
+        day.pl.push(q);
+      }
+      outD.push(day);
+    }
+    return outD;
+  }
+  function planetEvents(Y, M) {   // planet events of the month (daily, at local noon)
+    var n = new Date(Date.UTC(Y, M + 1, 0)).getUTCDate(), nn = [], out = [];
+    for (var d = 0; d <= n + 1; d++) nn[d] = sky(utc(Y, M, d, 12), true);
+    for (d = 1; d <= n; d++) events(nn[d - 1], nn[d], nn[d + 1]).forEach(function (e) { out.push({ day: d, text: e.t, kind: /^Moon /.test(e.t) ? 'moon' : 'planet' }); });   // Moon near a planet: plain
+    var ds = dstChange(Y, M); if (ds) out.push({ day: ds.d, time: '', text: 'Daylight saving ' + (ds.to > ds.from ? 'starts' : 'ends'), note: 'times now ' + utcTxt(ds.to), kind: 'time' });
+    var EM = monthEcl(Y, M); for (d in EM) { var e = EM[d];
+      out.push({ day: +d, time: '', text: eclName(e) + (e.vis == 'total' ? ', total phase visible' : e.vis ? ', visible' : e.type == 'penumbral' && e.vPen ? ', visible (faint)' : ', not visible here'),
+        note: eclShort(e, +d), kind: 'eclipse' }); }
+    return out;
+  }
+  function shown() { var a = []; PL.forEach(function (p, i) { if (p[3]) a.push(i); }); return a; }
+  function runs(f, out) { var a = K0, c = f(K0); for (var k = K0 + 1; k <= K1; k++) { var v = k < K1 ? f(k) : null; if (v !== c) { if (c) out(a, k, c); a = k; c = v; } } }
+  function vis(o, i) { var a = o.p[i].alt; if (a < CAL_MINALT || o.sun.alt > TWISUN) return '';
+    return ((o.sun.alt < DARKSUN ? 1 : .6) * (.55 + .45 * Math.min(1, (a - CAL_MINALT) / 40))).toFixed(1); }
+  function line(day, i) { var q = day.pl[i];
+    return '<span style=color:' + PL[i][2] + '>●</span> ' + PL[i][0] + ': ' + (q.w0 ? hm(q.w0) + '–' + hm(q.w1) + ', max ' + q.mx.toFixed(0) + '° at ' + hm(q.tmx) : 'not visible') + ', dark ' + q.dark.toFixed(1) + ' h, mag ' + q.mag.toFixed(1); }
+  function elong(t) { return moon(t).e; }
+  function mAlt(t) {
+    var p = moon(t), ep = 23.4393 * r;
+    var ra = Math.atan2(s(p.l) * co(ep) - Math.tan(p.b) * s(ep), co(p.l)), de = Math.asin(s(p.b) * co(ep) + co(p.b) * s(ep) * s(p.l));
+    var ha = (280.46061837 + 360.98564736629 * p.J + LON) * r - ra;
+    return Math.asin(s(LAT * r) * s(de) + co(LAT * r) * co(de) * co(ha)) / r - 0.13;
+  }
+  function riseSet(t0, t1) {
+    var st = 6e5, a0 = mAlt(t0), up = null, dn = null;
+    for (var t = t0 + st; t <= t1; t += st) { var a1 = mAlt(t);
+      if (a0 < 0 && a1 >= 0 && up == null) up = t - st * a1 / (a1 - a0);
+      if (a0 >= 0 && a1 < 0 && dn == null) dn = t - st * a1 / (a1 - a0);
+      a0 = a1; }
+    return [up, dn];
+  }
+  function evTime(a, b, g) { for (var i = 0; i < 24; i++) { var c = (a + b) / 2; if ((elong(c) - g + 540) % 360 - 180 < 0) a = c; else b = c; } return a; }
+  var EV = [[0, 'NM', 'New Moon'], [90, 'FQ', 'First Quarter'], [180, 'FM', 'Full Moon'], [270, 'LQ', 'Last Quarter']];
+  function evOf(t0, t1) { var e0 = elong(t0), dl = (elong(t1) - e0 + 360) % 360, v = null;
+    EV.forEach(function (x) { if ((x[0] - e0 + 360) % 360 < dl) v = x; }); return v; }
+  // ---- lunar eclipses (Meeus, Astronomical Algorithms ch. 54) at the full Moon near t (ms);
+  //      what the site sees: the phase during which the Moon is above the horizon
+  var ECOL = { penumbral: '#d9cf9c', partial: '#f2d22e', total: '#ff9a1f' };   // Moon icon: pale = penumbral, yellow = partial, amber = total (as seen from the site)
+  function lunEcl(t) {
+    var jd = t / 864e5 + 2440587.5, k = Math.round((jd - 2451550.09766) / 29.530588861 - 0.5) + 0.5, T = k / 1236.85, T2 = T * T;
+    var M = (2.5534 + 29.1053567 * k) * r, Mp = (201.5643 + 385.81693528 * k + 0.0107582 * T2) * r, F = (160.7108 + 390.67050284 * k - 0.0016118 * T2) * r,
+      Om = (124.7746 - 1.56375588 * k + 0.0020672 * T2) * r, E = 1 - 0.002516 * T;
+    if (Math.abs(s(F)) > 0.36) return null;
+    var F1 = F - 0.02665 * r * s(Om), A1 = (299.77 + 0.107408 * k - 0.009173 * T2) * r;
+    var J = 2451550.09766 + 29.530588861 * k + 0.00015437 * T2 - 0.4065 * s(Mp) + 0.1727 * E * s(M) + 0.0161 * s(2 * Mp) - 0.0097 * s(2 * F1) + 0.0073 * E * s(Mp - M)
+      - 0.005 * E * s(Mp + M) - 0.0023 * s(Mp - 2 * F1) + 0.0021 * E * s(2 * M) + 0.0012 * s(Mp + 2 * F1) + 0.0006 * E * s(2 * Mp + M) - 0.0004 * s(3 * Mp)
+      - 0.0003 * E * s(M + 2 * F1) + 0.0003 * s(A1) - 0.0002 * E * s(M - 2 * F1) - 0.0002 * E * s(2 * Mp - M) - 0.0002 * s(Om);
+    var P = 0.207 * E * s(M) + 0.0024 * E * s(2 * M) - 0.0392 * s(Mp) + 0.0116 * s(2 * Mp) - 0.0073 * E * s(Mp + M) + 0.0067 * E * s(Mp - M) + 0.0118 * s(2 * F1);
+    var Q = 5.2207 - 0.0048 * E * co(M) + 0.002 * E * co(2 * M) - 0.3299 * co(Mp) - 0.006 * E * co(Mp + M) + 0.0041 * E * co(Mp - M);
+    var g = (P * co(F1) + Q * s(F1)) * (1 - 0.0048 * Math.abs(co(F1))), u = 0.0059 + 0.0046 * E * co(M) - 0.0182 * co(Mp) + 0.0004 * co(2 * Mp) - 0.0005 * co(M + Mp);
+    var ag = Math.abs(g), pm = (1.5573 + u - ag) / 0.545; if (pm <= 0) return null;
+    var n = 0.5458 + 0.04 * co(Mp); function sd(x) { return x > ag ? 60 / n * Math.sqrt(x * x - g * g) * 6e4 : 0; }
+    var tm = (J - 2440587.5) * 864e5 - 69e3, o = { t: tm, um: (1.0128 - u - ag) / 0.545, pm: pm, pen: sd(1.5573 + u), par: sd(1.0128 - u), tot: sd(0.4678 - u) };
+    o.type = o.um >= 1 ? 'total' : o.um > 0 ? 'partial' : 'penumbral';
+    function up(a, b) { for (var x = a; x < b; x += 3e5) if (mAlt(x) > 0) return true; return mAlt(b) > 0; }
+    o.vTot = o.tot > 0 && up(tm - o.tot, tm + o.tot); o.vPar = o.par > 0 && up(tm - o.par, tm + o.par); o.vPen = up(tm - o.pen, tm + o.pen);
+    o.vis = o.vTot ? 'total' : o.vPar ? 'partial' : o.type == 'penumbral' && o.vPen ? 'penumbral' : null;
+    return o;
+  }
+  var ECACHE = {};
+  function monthEcl(Y, M) {   // eclipses of the month by local day of greatest eclipse: {day: eclipse}
+    var key = Y + '-' + M; if (ECACHE[key]) return ECACHE[key];
+    var out = {}, n = new Date(Date.UTC(Y, M + 1, 0)).getUTCDate();
+    for (var d = 0; d <= n + 1; d++) { var a = utc(Y, M, d), b = utc(Y, M, d + 1), ev = evOf(a, b);
+      if (ev && ev[1] == 'FM') { var e = lunEcl(evTime(a, b, ev[0])); if (e) { var l = new Date(e.t + off(e.t)); if (l.getUTCMonth() == ((M % 12) + 12) % 12 && l.getUTCFullYear() == Y) out[l.getUTCDate()] = e; } } }
+    return ECACHE[key] = out;
+  }
+  function nightEcl(Y, M, d) {   // eclipse during the night of day d (noon to noon), e.g. at 04:00 the next morning
+    var a = utc(Y, M, d, 12), b = utc(Y, M, d + 1, 12), L = [monthEcl(Y, M), monthEcl(M == 11 ? Y + 1 : Y, (M + 1) % 12)];
+    for (var i = 0; i < 2; i++) for (var k in L[i]) if (L[i][k].t >= a && L[i][k].t < b) return L[i][k];
+    return null;
+  }
+  function eclShort(e, d) {   // plain text for the events list: phases and greatest eclipse (−1 / +1 = day before / after)
+    function t(x) { var l = new Date(x + off(x)), k = l.getUTCDate() - d; return hm(x) + (k ? (k > 0 || k < -20 ? ' +1' : ' −1') : ''); }
+    return (e.tot ? 'partial ' + t(e.t - e.par) + '–' + t(e.t + e.par) + ', total ' + t(e.t - e.tot) + '–' + t(e.t + e.tot)
+      : e.par ? 'partial ' + t(e.t - e.par) + '–' + t(e.t + e.par) : 'penumbral ' + t(e.t - e.pen) + '–' + t(e.t + e.pen)) +
+      ', greatest ' + t(e.t) + ', mag ' + (e.par ? e.um : e.pm).toFixed(2);
+  }
+  function eclName(e) { return e.type.charAt(0).toUpperCase() + e.type.slice(1) + ' lunar eclipse'; }
+  function eclTxt(e, d) {
+    var ph = e.tot ? 'partial ' + dt(e.t - e.par, d) + ' – ' + dt(e.t + e.par, d) + ', total ' + dt(e.t - e.tot, d) + ' – ' + dt(e.t + e.tot, d)
+      : e.par ? 'partial ' + dt(e.t - e.par, d) + ' – ' + dt(e.t + e.par, d) : 'penumbral ' + dt(e.t - e.pen, d) + ' – ' + dt(e.t + e.pen, d);
+    return '<b style="color:' + (ECOL[e.vis] || 'inherit') + '">' + eclName(e) + '</b>: ' + ph + ', greatest ' + dt(e.t, d) + ' (' + (e.par ? 'umbral' : 'penumbral') + ' magnitude ' + (e.par ? e.um : e.pm).toFixed(2) + '); ' +
+      (e.vis == 'total' ? 'total phase visible' : e.vis == 'partial' ? (e.type == 'total' ? 'only the partial phase visible' : 'visible') : e.vis == 'penumbral' ? 'visible (faint shading only)' : 'not visible, Moon below the horizon');
+  }
+  function icon(e, SZ, cl, lit) {
+    var south = SOUTH == 'auto' ? LAT < 0 : SOUTH;
+    var R = SZ / 2 - 1, c = SZ / 2, side = (e < 180 ? 1 : -1) * (south ? -1 : 1), ce = co(e * r), a = [], q = [];
+    for (var i = 0; i <= 24; i++) { var th = (-90 + i * 7.5) * r, x = R * co(th), yy = c + R * s(th);
+      a.push((c + side * x).toFixed(2) + ',' + yy.toFixed(2)); q.unshift((c + side * x * ce).toFixed(2) + ',' + yy.toFixed(2)); }
+    return '<svg class=' + cl + ' width=' + SZ + ' height=' + SZ + ' aria-hidden="true"><circle cx=' + c + ' cy=' + c + ' r=' + R + ' fill=\'' + DARK + '\'></circle><polygon fill=\'' + (lit || LIT) + '\' points=\'' + a.concat(q).join(' ') + '\'></polygon></svg>';
+  }
+  var names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], DAYS = MONDAY ? WD.slice(1).concat(WD[0]) : WD;
+  var m = $k('m'), y = $k('y'), n0 = Date.now(), td = new Date(n0 + off(n0));
+  var TY = td.getUTCFullYear(), TM = td.getUTCMonth(), TD = td.getUTCDate(), KEY, DATA, MKEY, SELK, SELD = TD;
+  names.forEach(function (x, i) { m.add(new Option(x, i)); });
+  for (var i = TY - 10; i <= TY + 10; i++) y.add(new Option(i, i));
+  m.value = TM; y.value = TY;
+  function step(k) {
+    var M = +m.value + k, Y = +y.value, o = y.options;
+    if (M < 0) { M = 11; Y--; } if (M > 11) { M = 0; Y++; }
+    if (Y < +o[0].value) y.add(new Option(Y, Y), 0);
+    if (Y > +o[o.length - 1].value) y.add(new Option(Y, Y));
+    m.value = M; y.value = Y; draw();
+  }
+  $k('t').onclick = function () { m.value = TM; y.value = TY; draw(); };
+  $k('p').onclick = function () { step(-1); }; $k('n').onclick = function () { step(1); };
+  m.onchange = y.onchange = function () { draw(); };
+  $k('bp').onclick = function () { PLANETS = !PLANETS; draw(); };
+  var CW, CH, RS, SZ;
+  function layout() {
+    var box = $k('cal'), av = box.parentNode.clientWidth - 30;
+    CW = CELL_W; CH = CELL_H;
+    if (FIT && av && 7 * (CELL_W + 1) + 1 > av) { CW = Math.max(34, Math.floor((av - 1) / 7) - 1); CH = Math.max(Math.round(CELL_H * CW / CELL_W), CW + 14); }
+    RS = RISESET && !PLANETS && CW >= 60;
+    SZ = PLANETS ? Math.min(MSIZE, CW - 26) : RS ? Math.min(SIZE, CW - 6) : Math.max(14, Math.min(CW - 6, CH - 22));
+    $k('st').textContent = '#kc{background:' + C.panel2 + ';color:' + C.text + '}#kc th,#kc td{border:1px solid ' + C.line + '}#kc td{width:' + CW + 'px;height:' + CH + 'px}'
+      + '#kc .today{outline:2px solid ' + C.comet + ';outline-offset:-2px}#kc .today .d{color:' + C.comet + ';font-weight:bold}'
+      + (RS ? '#kcal .mi{margin:-' + SZ / 2 + 'px 0 0 -' + SZ / 2 + 'px}' : '#kcal .mi{top:auto;bottom:3px;margin-left:-' + SZ / 2 + 'px}') + '#kcal .rs{font-size:' + TFONT + '}'
+      + (MOON && PLANETS ? '#kcal .lb{left:22px}' : '#kcal .lb{right:3px}')
+      + '#kc .sel{box-shadow:inset 0 0 0 2px ' + C.event + ';background:' + C.panel + '}' + (CW < 55 ? '#kc td{font-size:.85em}#kcal .lb{display:none}' : '');
+    $k('bp').className = PLANETS ? '' : 'off'; $k('bp').setAttribute('aria-pressed', PLANETS);
+    var Y0 = +y.value, M0 = +m.value, dst = dstChange(Y0, M0);
+    $k('lg').innerHTML = (PLANETS ? shown().map(function (i) { return '<span class=k style=background:' + PL[i][2] + '></span>' + PL[i][0]; }).join('')
+      + '<br>Bars ' + FROM + ':00→' + ('0' + TO).slice(-2) + ':00, above ' + CAL_MINALT + '°, ☍ opposition, ☌ conjunction, GE greatest elongation, ☾ Moon close<br>' : '')
+      + 'NM new, FQ first quarter, FM full, LQ last quarter' + (Object.keys(monthEcl(Y0, M0)).length ? ', PNE / PLE / TLE penumbral / partial / total lunar eclipse' : '') + '. Times ' + utcTxt(off(utc(Y0, M0, 1, 12)) / 36e5)
+      + (dst ? '; from ' + dst.d + ' ' + names[M0].slice(0, 3) + ' ' + utcTxt(dst.to) + ' (daylight saving ' + (dst.to > dst.from ? 'starts' : 'ends') + ', marked DST)' : '');
+    $k('z').textContent = 'Click a day for its details' + (PLANETS ? '; dark = Sun below ' + DARKSUN + '°, planet magnitudes approximate' : '') + '.';
+  }
+  function draw() {
+    layout();
+    var Y = +y.value, M = +m.value, n = new Date(Date.UTC(Y, M + 1, 0)).getUTCDate();
+    if (SELK != Y + '-' + M) { SELK = Y + '-' + M; SELD = Y == TY && M == TM ? TD : 1; }
+    if (PLANETS && KEY != Y + '-' + M) { DATA = build(Y, M); KEY = Y + '-' + M; }
+    var first = (new Date(Date.UTC(Y, M, 1)).getUTCDay() + (MONDAY ? 6 : 0)) % 7, sh = shown(), DST = dstChange(Y, M);
+    var BW = CW - 6, PX = BW / (K1 - K0), LH = Math.max(1, Math.floor((CH - 26) / sh.length) - 2), BH = sh.length * (LH + 2), MX = ((24 - 12) * 6 - K0) * PX;
+    var h = '<tr><th>' + DAYS.join('</th><th>') + '</th></tr>';
+    for (var k = 0; k < Math.ceil((first + n) / 7) * 7; k++) {
+      if (k % 7 == 0) h += '<tr>';
+      var d = k - first + 1;
+      if (d < 1 || d > n) { h += '<td></td>'; }
+      else {
+        var cls = ((Y == TY && M == TM && d == TD ? 'today ' : '') + (d == SELD ? 'sel' : '')).trim(), lab = [], g = '';
+        h += '<td data-d=' + d + ' tabindex=0' + (cls ? ' class=\'' + cls + '\'' : '') + '><span class=d>' + d + '</span>';
+        if (MOON) { var t0 = utc(Y, M, d), t1 = utc(Y, M, d + 1), ev = evOf(t0, t1);
+          if (ev) lab.push(ev[1]);
+          if (DST && DST.d == d) lab.push('<span title="Daylight saving ' + (DST.to > DST.from ? 'starts' : 'ends') + ': ' + utcTxt(DST.to) + '" style=color:' + C.comet + '>DST</span>');
+          var EC = monthEcl(Y, M)[d];
+          if (EC) lab.push('<span title="' + eclName(EC) + (EC.vis ? '' : ', not visible here') + '" style="color:' + (ECOL[EC.vis] || C.muted) + '">' + (EC.type == 'total' ? 'TLE' : EC.type == 'partial' ? 'PLE' : 'PNE') + '</span>');
+          h += icon(elong(utc(Y, M, d, H)), SZ, PLANETS ? 'mc' : 'mi', EC && ECOL[EC.vis]);
+          if (RS) { var q = riseSet(t0, t1); h += '<span class=rs><span>↑' + hm(q[0]) + '</span><span>↓' + hm(q[1]) + '</span></span>'; } }
+        if (PLANETS) { var day = DATA[d - 1];
+          if (day.ev.length) lab.push('<span style=color:' + PL[day.ev[0].i][2] + '>' + PL[day.ev[0].i][1] + day.ev[0].s + '</span>' + (day.ev.length > 1 ? '+' : ''));
+          runs(function (k) { return day.S[k].sun.alt < DARKSUN ? 'x' : ''; }, function (a, b) { g += '<rect x=' + ((a - K0) * PX).toFixed(1) + ' y=0 width=' + ((b - a) * PX).toFixed(1) + ' height=' + BH + ' fill=' + C.night + '></rect>'; });
+          g += '<rect x=' + MX.toFixed(1) + ' y=0 width=1 height=' + BH + ' fill=' + C.line + '></rect>';
+          sh.forEach(function (i, li) { runs(function (k) { return vis(day.S[k], i); }, function (a, b, c) {
+            g += '<rect x=' + ((a - K0) * PX).toFixed(1) + ' y=' + li * (LH + 2) + ' width=' + ((b - a) * PX).toFixed(1) + ' height=' + LH + ' fill=' + PL[i][2] + ' opacity=' + c + '></rect>'; }); });
+          h += '<svg class=bars width=' + BW + ' height=' + BH + ' aria-hidden="true">' + g + '</svg>'; }
+        if (lab.length) h += '<span class=lb>' + lab.join(' ') + '</span>';
+        h += '</td>';
+      }
+      if (k % 7 == 6) h += '</tr>';
+    }
+    $k('c').innerHTML = h;
+    if (PLANETS) [].forEach.call($k('c').querySelectorAll('td[data-d]'), function (td) { var d = +td.getAttribute('data-d');   // Planets: larger day on mouse over
+      popBind(td, 'cell' + Y + '-' + M + '-' + d, function () { return Math.min(460, document.documentElement.clientWidth - 40); }, function (W) { return cellBig(Y, M, d, W); }); });
+    $k('hd').style.width = Math.max(300, $k('c').offsetWidth) + 'px';
+    if (MKEY != Y + '-' + M) { MKEY = Y + '-' + M; onMonth(Y, M + 1, planetEvents(Y, M)); }
+    api.Y = Y; api.M = M + 1;
+    details();
+  }
+  // ---- Planets: one day drawn large (bars with names and hours) and its planet times, events and Moon
+  function cellBig(Y, M, d, W) {
+    var day = DATA[d - 1], sh = shown(), LW = 58, PXb = (W - LW - 6) / (K1 - K0), LH = 14, BH = sh.length * (LH + 4), g = '', hrs = '';
+    function X(k) { return (LW + (k - K0) * PXb).toFixed(1); }
+    runs(function (k) { return day.S[k].sun.alt < DARKSUN ? 'x' : ''; }, function (a, b) { g += '<rect x="' + X(a) + '" y="0" width="' + ((b - a) * PXb).toFixed(1) + '" height="' + BH + '" fill="' + C.night + '"/>'; });
+    for (var hh = FROM; hh <= TO + 24; hh++) { var k = (hh - 12) * 6; if (k < K0 || k > K1) continue;
+      g += '<line x1="' + X(k) + '" x2="' + X(k) + '" y1="0" y2="' + BH + '" stroke="' + C.line + '" stroke-opacity="' + (hh % 24 ? '.45' : '1') + '"/>';
+      hrs += '<text x="' + X(k) + '" y="' + (BH + 12) + '" text-anchor="middle">' + ('0' + hh % 24).slice(-2) + '</text>'; }
+    sh.forEach(function (i, li) { var yy = li * (LH + 4) + 2;
+      g += '<text x="0" y="' + (yy + LH - 3) + '" font-size="11" fill="' + (C.dark || C.red ? PL[i][2] : darker(PL[i][2])) + '">' + PL[i][0] + '</text>';
+      runs(function (k) { return vis(day.S[k], i); }, function (a, b, c) { g += '<rect x="' + X(a) + '" y="' + yy + '" width="' + ((b - a) * PXb).toFixed(1) + '" height="' + LH + '" rx="2" fill="' + PL[i][2] + '" opacity="' + c + '"/>'; }); });
+    var e = elong(utc(Y, M, d + 1, 0)), ev = evOf(utc(Y, M, d), utc(Y, M, d + 1)), x = '<b>' + WD[new Date(Date.UTC(Y, M, d)).getUTCDay()] + ' ' + d + ' ' + names[M].slice(0, 3) + ' ' + Y + '</b>' +
+      '<div class="small muted">Moon ' + Math.round(50 * (1 - co(e * r))) + '% lit' + (ev ? ', ' + ev[2] + ' ' + hm(evTime(utc(Y, M, d), utc(Y, M, d + 1), ev[0])) : '') +
+      '. Bars: above ' + CAL_MINALT + '°, Sun below ' + TWISUN + '° (paler in twilight); shaded = dark.</div>' +
+      '<svg viewBox="0 0 ' + W + ' ' + (BH + 16) + '" width="100%" style="display:block;margin:6px 0">' + g + '<g font-size="10" fill="' + C.muted + '">' + hrs + '</g></svg>' +
+      '<table><tr><th>Planet</th><th>Visible</th><th>Max alt</th><th>Mag</th></tr>';
+    sh.forEach(function (i) { var q = day.pl[i];
+      x += '<tr><td style="color:' + (C.dark || C.red ? PL[i][2] : darker(PL[i][2])) + '">' + PL[i][0] + '</td><td>' + (q.w0 ? dt(q.w0, d) + ' – ' + dt(q.w1, d) : '–') + '</td><td>' +
+        (q.tmx ? q.mx.toFixed(0) + '° at ' + dt(q.tmx, d) : '–') + '</td><td>' + q.mag.toFixed(1) + '</td></tr>'; });
+    return x + '</table>' + (day.ev.length ? '<div class="small" style="margin-top:4px">' + day.ev.map(function (z) { return '<span style=color:' + PL[z.i][2] + '>●</span> ' + z.t; }).join('<br>') + '</div>' : '');
+  }
+  // ---- daylight saving change in the month (offset at local noon, day by day)
+  function utcTxt(h) { return 'UTC' + (h >= 0 ? '+' : '') + (+h.toFixed(2)); }
+  function dstChange(Y, M) { var n = new Date(Date.UTC(Y, M + 1, 0)).getUTCDate(), p = off(utc(Y, M, 1, 12));
+    for (var d = 2; d <= n; d++) { var o = off(utc(Y, M, d, 12)); if (o != p) return { d: d, from: p / 36e5, to: o / 36e5 }; } return null; }
+  // ---- details of the selected day, below the calendar: the evening of that day and the morning after (+1)
+  function sunAlt(t) {
+    var J = t / 864e5 + 2440587.5 - 2451545, T = J / 36525, E = helio(EE, T);
+    return altOf(Math.atan2(-E[1], -E[0]) + 1.3969713 * T * r, 0, J);
+  }
+  function crossT(f, t0, lvl, up) { var st = 6e5, a0 = f(t0) - lvl;
+    for (var t = t0 + st; t <= t0 + 864e5; t += st) { var a1 = f(t) - lvl; if (up ? (a0 < 0 && a1 >= 0) : (a0 >= 0 && a1 < 0)) return t - st * a1 / (a1 - a0); a0 = a1; } return null; }
+  function dt(t, d) { if (t == null) return '–'; var l = new Date(t + off(t)); return hm(t) + (l.getUTCDate() != d ? '<span class=muted> +1</span>' : ''); }
+  var PCACHE = {};
+  function dayPlanets(Y, M, d) {   // planet rise/transit/set, visibility and events for the night of that day
+    var k = Y + '-' + M + '-' + d; if (PCACHE[k]) return PCACHE[k];
+    var t0 = utc(Y, M, d, 12), S2 = [], mid = sky(utc(Y, M, d + 1, 0), true), out = [];
+    for (var j = 0; j < NS; j++) S2.push(sky(t0 + j * STEP));
+    for (var i = 0; i < PL.length; i++) {
+      var q = { dark: 0, w0: null, w1: null, mx: -90, tmx: null, ta: -90, tr: null, mag: mid.p[i].mag, el: mid.p[i].el };
+      for (j = 0; j < NS; j++) { var o = S2[j], al = o.p[i].alt, tk = t0 + j * STEP;
+        if (o.sun.alt < TWISUN && al > CAL_MINALT) { if (q.w0 == null) q.w0 = tk; q.w1 = tk; }
+        if (o.sun.alt < TWISUN && al > q.mx) { q.mx = al; q.tmx = tk; }
+        if (al > q.ta) { q.ta = al; q.tr = tk; } }
+      (function (i) { var fa = function (o) { return o.p[i].alt; }; q.rise = cross(S2, t0, fa, true); q.set = cross(S2, t0, fa, false); })(i);
+      out.push(q);
+    }
+    return PCACHE[k] = { pl: out, ev: events(sky(utc(Y, M, d - 1, 12), true), sky(t0, true), sky(utc(Y, M, d + 1, 12), true)) };
+  }
+  function nightData(Y, M, d) {   // Sun and Moon through the night, 10-minute steps, from sunset - 30 min to sunrise + 30 min
+    var t0 = utc(Y, M, d, 12), ss = crossT(sunAlt, t0, -0.833, false), sr = crossT(sunAlt, t0, -0.833, true);
+    var a = (ss || t0 + 6 * 36e5) - 18e5, b = (sr || t0 + 18 * 36e5) + 18e5, N = { t0: a, step: 6e5, sun: [], moon: [] };
+    for (var t = a; t <= b; t += 6e5) { N.sun.push(sunAlt(t)); N.moon.push(mAlt(t)); }
+    N.L = [[-0.833, 'Sun set / rise'], [-6, 'Civil twilight', 'Sun 0–6° below the horizon'], [-12, 'Nautical twilight', 'Sun 6–12° below'],
+      [-15, 'Amateur astro. twilight', 'Sun 12–15° below'], [-18, 'Astronomical twilight', 'Sun 15–18° below']].map(function (x) { return [x[1], crossT(sunAlt, t0, x[0], false), crossT(sunAlt, t0, x[0], true), x[2] || '']; });
+    N.mr = crossT(mAlt, t0, 0, true); N.ms = crossT(mAlt, t0, 0, false);
+    return N;
+  }
+  function barSVG(N, d, W, H, big) {   // twilight bands, Moon altitude (dot at moonrise/set), now (tonight only), hours
+    var n = N.sun.length, top = big ? 18 : 14, B = 16, ph = H - top - B - 2, dx = W / (n - 1), g = '', i, a;
+    for (i = 0, a = 0; i <= n; i++) if (i == n || band(N.sun[i]) != band(N.sun[a])) {
+      var xa = Math.max(0, a - .5) * dx, xb = Math.min(n - 1, i - .5) * dx;
+      g += '<rect x="' + xa.toFixed(1) + '" y="' + top + '" width="' + (xb - xa + .5).toFixed(1) + '" height="' + ph + '" fill="' + band(N.sun[a]) + '"/>'; a = i; }
+    function Y(v) { return (top + ph - Math.max(0, v) / 90 * ph).toFixed(1); }
+    var p = '', on = false; N.moon.forEach(function (v, i) { if (v > 0) { p += (on ? 'L' : 'M') + (i * dx).toFixed(1) + ' ' + Y(v); on = true; } else on = false; });
+    if (p) g += '<path d="' + p + '" fill="none" stroke="#f2c36b" stroke-width="' + (big ? 2.5 : 2) + '"/>';
+    [N.ms, N.mr].forEach(function (m) { if (m == null) return; var x = (m - N.t0) / N.step * dx; if (x < 0 || x > W) return;
+      g += '<circle cx="' + x.toFixed(1) + '" cy="' + (top + ph) + '" r="' + (big ? 4 : 3) + '" fill="#f2c36b"/>'; });
+    var now = Date.now(); if (now >= N.t0 && now <= N.t0 + (n - 1) * N.step) { var xn = ((now - N.t0) / N.step * dx).toFixed(1);
+      g += '<line x1="' + xn + '" x2="' + xn + '" y1="' + (top - 2) + '" y2="' + (top + ph) + '" stroke="#ff5a4a" stroke-width="1.8"/><text x="' + xn + '" y="' + (top - 4) + '" text-anchor="middle" font-size="' + (big ? 12 : 11) + '" fill="#ff5a4a">Now</text>'; }
+    var hrs = '', l0 = N.t0 + off(N.t0);
+    for (var tm = Math.ceil(l0 / 36e5) * 36e5; tm <= l0 + (n - 1) * N.step; tm += 36e5) { var hh = new Date(tm).getUTCHours(), xh = ((tm - l0) / N.step * dx).toFixed(1);
+      if (big || hh % 2 == 0) hrs += '<text x="' + xh + '" y="' + (H - 3) + '" text-anchor="middle">' + ('0' + hh).slice(-2) + '</text>'; }
+    if (big) g += '<line id="kbX" x1="-9" x2="-9" y1="' + top + '" y2="' + (top + ph) + '" stroke="#ffffff" stroke-width="1"/><circle id="kbM" r="4" fill="none" stroke="#ffffff" stroke-width="1.5" style="display:none"/>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:' + W + 'px;display:block" role="img" aria-label="Twilight and Moon through the night"' + (big ? ' id="kbBig"' : '') + '>' + g +
+      '<g font-size="' + (big ? 11 : 9) + '" fill="' + C.muted + '">' + hrs + '</g></svg>';
+  }
+  function timesHTML(N, d, Y, M) {
+    var hd = '<tr><th></th><th>evening</th><th>morning</th></tr>', L = N.L;
+    function row(x) { return '<tr><th' + (x[3] ? ' title="' + x[3] + '"' : '') + '>' + x[0] + '</th><td>' + dt(x[1], d) + '</td><td>' + dt(x[2], d) + '</td></tr>'; }
+    var mv = []; if (N.mr) mv.push([N.mr, 'rise']); if (N.ms) mv.push([N.ms, 'set']); mv.sort(function (a, b) { return a[0] - b[0]; });
+    var mid = utc(Y, M, d + 1, 0), mrow;   // Moon: first event in the evening column, second in the morning column
+    if (mv.length == 2) mrow = ['Moon ' + mv[0][1] + ' / ' + mv[1][1], mv[0][0], mv[1][0]];
+    else if (mv.length == 1) mrow = mv[0][0] < mid ? ['Moon ' + mv[0][1], mv[0][0], null] : ['Moon ' + mv[0][1], null, mv[0][0]];
+    else mrow = ['Moon rise / set', null, null];
+    var e = elong(mid), ev = evOf(utc(Y, M, d), utc(Y, M, d + 1));
+    var mt = 'Moon ' + (e < 180 ? 'waxing (+)' : 'waning (−)') + ', ' + Math.round(50 * (1 - co(e * r))) + '% lit, age ' + (e / 360 * 29.53).toFixed(1) + ' d' +
+      (ev ? ', ' + ev[2] + ' at ' + dt(evTime(utc(Y, M, d), utc(Y, M, d + 1), ev[0]), d) : '');
+    var E1 = monthEcl(Y, M)[d], E2 = nightEcl(Y, M, d);
+    if (E1 && E1 !== E2) mt += '<br>' + eclTxt(E1, d); if (E2) mt += '<br>' + eclTxt(E2, d);
+    return '<div style="display:flex;flex-wrap:wrap;gap:4px 36px;align-items:flex-start"><div><table>' + hd + row(L[0]) + row(mrow) + '</table><div style="margin-top:4px;width:0;min-width:100%">' + mt + '</div></div>' +
+      '<table>' + hd + row(L[1]) + row(L[2]) + row(L[3]) + row(L[4]) + '</table></div>';
+  }
+  function details() {
+    var Y = +y.value, M = +m.value, d = SELD, dn = names[M].slice(0, 3), N = nightData(Y, M, d), W = Math.max(300, $k('c').offsetWidth);
+    var title = 'Night of ' + WD[new Date(Date.UTC(Y, M, d)).getUTCDay()] + ' ' + d + ' ' + dn + ' ' + Y, T = timesHTML(N, d, Y, M);
+    $k('bar').innerHTML = barSVG(N, d, W, 52, false);
+    popBind($k('bar').querySelector('svg'), 'bar' + Y + M + d, function () { return Math.min(720, document.documentElement.clientWidth - 40); }, function (Wb) {
+      return '<div class="row" style="justify-content:space-between"><b>' + title + '</b><span class="small num" id="kbRead">Move the mouse over the bar</span></div>' + barSVG(N, d, Wb, 200, true) + '<div class="small" style="margin-top:6px">' + T + '</div>';
+    }, function (pop, Wb) {   // crosshair: local time (+1 after midnight), twilight, Moon altitude when up
+      var big = document.getElementById('kbBig'), xl = document.getElementById('kbX'), mk = document.getElementById('kbM'), n = N.sun.length, dx = Wb / (n - 1), top = 18, ph = 200 - top - 16 - 2;
+      big.onmousemove = function (e) {
+        var b = big.getBoundingClientRect(), X = Math.max(0, Math.min(Wb, (e.clientX - b.left) / b.width * Wb)), f = X / dx, i = Math.min(n - 2, Math.floor(f)), w = f - i;
+        xl.setAttribute('x1', X.toFixed(1)); xl.setAttribute('x2', X.toFixed(1));
+        var t = N.t0 + f * N.step, sa = N.sun[i] + (N.sun[i + 1] - N.sun[i]) * w, ma = N.moon[i] + (N.moon[i + 1] - N.moon[i]) * w;
+        var ph2 = sa > -0.833 ? 'Sun up' : sa > -6 ? 'civil twilight' : sa > -12 ? 'nautical twilight' : sa > -15 ? 'amateur astro. twilight' : sa > -18 ? 'astronomical twilight' : 'dark';
+        if (ma > 0) { mk.setAttribute('cx', X.toFixed(1)); mk.setAttribute('cy', (top + ph - ma / 90 * ph).toFixed(1)); mk.style.display = ''; } else mk.style.display = 'none';
+        document.getElementById('kbRead').innerHTML = '<b>' + dt(t, d) + '</b>  ' + ph2 + ' (Sun ' + Math.round(sa) + '°)' + (ma > 0 ? ', Moon <b>' + Math.round(ma) + '°</b>' : ', Moon below the horizon');
+      };
+    }); 
+    var P = dayPlanets(Y, M, d), x = '<b>' + title + '</b>' + T;
+    x += '<table style="margin-top:8px"><tr><th>Planet</th><th>Rise</th><th>Transit</th><th>Set</th><th>Visible</th><th>Max alt</th><th>Mag</th><th>Elong.</th></tr>';
+    shown().forEach(function (i) { var q = P.pl[i];
+      x += '<tr><td style=color:' + (C.dark || C.red ? PL[i][2] : darker(PL[i][2])) + '>' + PL[i][0] + '</td><td>' + dt(q.rise, d) + '</td><td>' + dt(q.tr, d) + '</td><td>' + dt(q.set, d) + '</td><td>' + (q.w0 ? dt(q.w0, d) + ' – ' + dt(q.w1, d) : '–')
+        + '</td><td>' + (q.tmx ? q.mx.toFixed(0) + '°' : '–') + '</td><td>' + q.mag.toFixed(1) + '</td><td>' + q.el.toFixed(0) + '°</td></tr>'; });
+    x += '</table>' + P.ev.map(function (z) { return '<span style=color:' + PL[z.i][2] + '>●</span> ' + z.t; }).join('<br>');
+    $k('det').innerHTML = x;
+  }
+  function cell(e) { var n = e.target; while (n && n.nodeName != 'TD') n = n.parentNode; return n && n.getAttribute('data-d') ? n : null; }
+  function pick(c) { SELD = +c.getAttribute('data-d'); [].forEach.call($k('c').querySelectorAll('td[data-d]'), function (t) { t.classList.toggle('sel', t == c); }); details(); }
+  $k('c').addEventListener('click', function (e) { var c = cell(e); if (c) pick(c); });
+  $k('c').addEventListener('keydown', function (e) { var c = cell(e); if (c && e.key == 'Enter') pick(c); });
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 200); });
+  var api = { draw: draw };
+  draw();
+  return api;
+}
+
+// ---- Events of the calendar month ----
+function darker(hex) { var n = parseInt(hex.slice(1), 16); return mix([n >> 16, n >> 8 & 255, n & 255], [0, 0, 0], .45); }   // planet colours on light themes
+var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+// Events list colours (day and title): Moon phases plain text colour; darker shades on light themes
+var EVCOL = [["eclipse", "#ffc400", "Eclipses"], ["planet", "#c9a8ff", "Planets"], ["comet", "#2ec4b6", "Comets"], ["meteor", "#5aa9ff", "Meteors"],
+             ["time", "#a0a8b4", "Clock change"]];   // other kinds (Moon, your own events): plain
+// each colour is shaded towards black (light theme) or white (dark theme) until it reads clearly on the panel
+function lum(c) { return c.map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce(function (a, v, i) { return a + v * [.2126, .7152, .0722][i]; }, 0); }
+function legible(hex, minCR) {
+  var n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255], bg = C.bgA.map(function (v, i) { return v + (C.fgA[i] - v) * .05; }), lb = lum(bg), to = lb > .18 ? [0, 0, 0] : [255, 255, 255];
+  for (var t = 0; t <= 1; t += .05) { var m = c.map(function (v, i) { return v + (to[i] - v) * t; }), lc = lum(m);
+    if ((Math.max(lc, lb) + .05) / (Math.min(lc, lb) + .05) >= minCR) return "rgb(" + m.map(Math.round) + ")"; }
+  return C.text;
+}
+function evCol(k) { for (var i = 0; i < EVCOL.length; i++) if (EVCOL[i][0] == k) return legible(EVCOL[i][1], 4.5); return ""; }
+function monthEvents(Y, M, pev) {
+  $("evKey").innerHTML = EVCOL.map(function (x) { return '<span style="color:' + evCol(x[0]) + '">● ' + x[2] + "</span>"; }).join(" ");
+  if (pev) S.pev = pev;
+  var key = Y + "-" + ("0" + M).slice(-2); S.evKey = key;
+  $("evTitle").textContent = "Events, " + MONTHS[M - 1] + " " + Y;
+  getJSON("skyevents.asp?month=" + key + "&mag=" + S.mag).then(function (r) {
+    if (S.evKey != key) return;
+    var L = [];
+    (r.events || []).forEach(function (e) { L.push({ day: +e.date.substr(8, 2), time: e.type == "meteor" || e.type == "comet" ? "" : e.date.substr(11, 5), title: e.title, note: e.note,
+      kind: /eclipse/i.test(e.title) ? "eclipse" : e.type == "event" ? "other" : e.type }); });   // own EXTRA_EVENTS: eclipses by their title
+    (S.pev || []).forEach(function (e) { L.push({ day: e.day, time: e.time || "", title: e.text, note: e.note || "", kind: e.kind }); });
+    L.sort(function (a, b) { return a.day - b.day || (a.time < b.time ? -1 : 1); });
+    $("events").innerHTML = L.map(function (e) {
+      var sub = [e.time, e.note].filter(Boolean).map(esc).join(" · "), k = evCol(e.kind), st = k ? ' style="color:' + k + '"' : "";
+      return '<div class="ev"><div class="num" style="line-height:1.1"><div style="font-size:20px;font-weight:600' + (k ? ';color:' + k : "") + '">' + e.day +
+        '</div><div class="muted small">' + MON[M - 1] + '</div></div><div><b' + st + '>' + esc(e.title) + '</b>' + (sub ? '<div class="muted small">' + sub + "</div>" : "") + "</div></div>";
+    }).join("") || '<div class="muted">No events this month.</div>';
+    $("events").classList.remove("muted");
+  }).catch(function (e) { $("events").innerHTML = '<span class="warn">' + esc(e.message) + "</span>"; });
+}
+
+// ---- Visible comets ----
+function render() {
+  var d = S.data, bad = d.sources.filter(function (s) { return s.error; });
+  $("tonight").innerHTML = "Night of " + dlab(d.tonight) + (d.night.darkFrom ? ", dark " + d.night.darkFrom + "–" + d.night.darkTo : "") + ", Moon " + d.night.illum + "% lit" +
+    (d.otherNight ? ' <span class="warn">— not tonight: magnitudes from the ' + esc(d.elements.source) + ' elements, no COBS observed values</span>' : "");
+  $("count").innerHTML = d.comets.length + (d.comets.length == 1 ? " comet" : " comets") + " brighter than " + S.mag.toFixed(1) + " reach " + S.alt + "° between sunset and sunrise" +
+    (d.hidden ? "; " + d.hidden + " more " + (d.hidden == 1 ? "is" : "are") + " bright enough but lower" : "") + ".";
+  $("src").innerHTML = "Elements: " + esc(d.elements.source) + " (" + d.elements.count + (d.elements.skipped ? ", " + d.elements.skipped + " skipped" : "") + "), COBS magnitudes: " + d.cobs.count +
+    ", planner: " + d.cobs.planner + (bad.length ? ' <span class="warn">— COBS download failed, see Data</span>' : "");
+  sources(d.sources);
+  comets(); fitRows();
+  if (S.sel && !d.comets.some(function (c) { return c.key == S.sel; })) S.sel = null;
+  if (!S.sel && d.comets.length) S.sel = d.comets[0].key;
+  detail();
+}
+var BAND = [[-0.833, "#6a9bd1"], [-6, "#3f6ea6"], [-12, "#2a4f80"], [-15, "#1e3a60"], [-18, "#142640"], [-99, "#070c14"]];   // day, civil, nautical, amateur astro., astronomical, dark
+function band(a) { for (var i = 0; i < BAND.length; i++) if (a >= BAND[i][0]) return BAND[i][1]; return BAND[BAND.length - 1][1]; }
+function altGraph(c) {   // altitude through the night: twilight bands, comet (and Moon) altitude, now
+  var N = S.data.night, n = N.sun.length, W = 132, H = 34, dx = W / (n - 1), g = "";
+  for (var i = 0, a = 0; i <= n; i++) if (i == n || band(N.sun[i]) != band(N.sun[a])) {
+    g += '<rect x="' + (Math.max(0, a - .5) * dx).toFixed(1) + '" y="0" width="' + ((Math.min(n - 1, i - .5) - Math.max(0, a - .5)) * dx + .5).toFixed(1) + '" height="' + H + '" fill="' + band(N.sun[a]) + '"/>'; a = i; }
+  function Y(v) { return (H - 1 - Math.max(0, v) / 90 * (H - 2)).toFixed(1); }
+  function pl(arr) { var p = "", on = false; arr.forEach(function (v, i) { if (v > 0) { p += (on ? "L" : "M") + (i * dx).toFixed(1) + " " + Y(v); on = true; } else on = false; }); return p; }
+  g += '<line x1="0" x2="' + W + '" y1="' + Y(S.alt) + '" y2="' + Y(S.alt) + '" stroke="#ffffff" stroke-opacity=".3" stroke-dasharray="2 2"/>';
+  var mp = pl(N.moon); if (mp) g += '<path d="' + mp + '" fill="none" stroke="#d8d8d8" stroke-width="1.2" stroke-dasharray="3 2"/>';
+  g += '<path d="' + pl(c.alt) + '" fill="none" stroke="' + C.comet + '" stroke-width="2"/>';
+  var mi = c.alt.indexOf(Math.max.apply(null, c.alt.filter(function (v, i) { return N.sun[i] < S.data.sunAlt; })));
+  if (mi >= 0) g += '<circle cx="' + (mi * dx).toFixed(1) + '" cy="' + Y(c.alt[mi]) + '" r="2.6" fill="' + C.comet + '"/>';
+  if (N.now >= 0 && N.now <= n - 1) g += '<line x1="' + (N.now * dx).toFixed(1) + '" x2="' + (N.now * dx).toFixed(1) + '" y1="0" y2="' + H + '" stroke="#ff5a4a" stroke-width="1.4"/>';
+  return '<svg width="' + W + '" height="' + H + '" role="img" aria-label="Altitude tonight, maximum ' + c.maxAlt + ' degrees" style="display:block;border-radius:3px"><title>' +
+    N.t0.substr(11) + " → dawn, every " + N.step + " min. Line: comet; dashed: Moon; dotted: " + S.alt + "°; red: now</title>" + g + "</svg>";
+}
+function spark(c) {
+  var t0 = -c.seriesStart, seg = c.series.slice(t0, t0 + 31), lo = Math.min.apply(null, seg), hi = Math.max.apply(null, seg), sp = Math.max(hi - lo, 0.8), mid = (hi + lo) / 2;
+  var pts = seg.map(function (v, j) { return (2 + j / 30 * 60).toFixed(1) + "," + (11 + (v - mid) / sp * 16).toFixed(1); }).join(" ");
+  return '<svg width="64" height="22" aria-hidden="true" style="vertical-align:middle"><polyline points="' + pts + '" fill="none" stroke="' + C.comet + '" stroke-width="1.6"/></svg>';
+}
+function comets() {
+  var cs = S.data.comets;
+  $("comets").innerHTML = cs.map(function (c, i) {
+    var tr = { bright: ["↑", C.bright, "brightening"], fade: ["↓", C.faint, "fading"], steady: ["→", C.muted, "steady"] }[c.trend] || ["", C.muted, ""];
+    return '<tr class="c' + (c.key == S.sel ? " sel" : "") + '" data-i="' + i + '" tabindex="0">' +
+      "<td><b>" + esc(c.name) + '</b><span class="sub">' + esc(c.con || "—") + "</span></td>" +
+      '<td class="r num"><b>' + fx(c.pred, 1) + '</b><span class="sub">' + (c.obs != null ? fx(c.obs, 1) + " COBS" : "no COBS value") + "</span></td>" +
+      '<td style="white-space:nowrap"><span title="' + tr[2] + " (" + (c.trendSrc == "COBS" ? "COBS" : "elements, 7 days") + ')" style="font-size:18px;font-weight:700;color:' + tr[1] + ';display:inline-block;width:16px">' + tr[0] + '</span><span class="lcs" data-i="' + i + '">' + spark(c) + "</span></td>" +
+      '<td><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="num" style="min-width:44px"><b>' + c.maxAlt + '°</b><span class="sub">' + c.maxAt + (c.maxNext ? " +1" : "") + '</span></span><span class="ag" data-i="' + i + '">' + altGraph(c) + "</span></div></td>" +
+      '<td class="num" style="white-space:nowrap">' + rsTxt(c.rise) + '<span class="sub">' + rsTxt(c.set) + "</span></td>" +
+      '<td class="r num">' + c.sunEl + "°</td>" +
+      '<td class="r num">' + c.moonEl + '°<span class="sub">' + S.data.night.illum + "% lit</span></td>" +
+      '<td class="r num">' + fx(c.motion, 2) + '″/min<span class="sub">PA ' + c.pa + "°</span></td></tr>";
+  }).join("") || '<tr><td colspan="8" class="muted">No comet brighter than ' + S.mag.toFixed(1) + " reaches " + S.alt + "° between sunset and sunrise that night. Raise the magnitude limit or lower the minimum altitude.</td></tr>";
+  [].forEach.call($("comets").querySelectorAll("tr.c"), function (tr) {
+    tr.onclick = tr.onkeydown = function (e) { if (e.type == "keydown" && e.key != "Enter") return; S.sel = cs[+tr.dataset.i].key; comets(); detail(); };
+  });
+  [].forEach.call($("comets").querySelectorAll(".ag"), function (a) { ngPopup(a, cs[+a.dataset.i]); });
+  [].forEach.call($("comets").querySelectorAll(".lcs"), function (a) { var c = cs[+a.dataset.i];   // trend curve: the light curve, larger
+    a.addEventListener("mouseenter", function () { lcObs(c, function () { var p = $("ngPop"); if (p && p.style.display == "block" && p.dataset.k.indexOf("lc" + c.key) == 0) { p.dataset.k = ""; a.dispatchEvent(new Event("mouseenter")); } }); });
+    lcPopup(a, c); });
+}
+
+function rsTxt(x) { return x ? x.t + (x.day ? '<span class="muted"> ' + (x.day > 0 ? "+" : "−") + Math.abs(x.day) + "</span>" : "") : "–"; }
+function fitRows() {   // show ROWS rows; more scroll under the fixed headers
+  var w = $("tblwrap"), tr = w.querySelectorAll("tbody tr"), h = w.querySelector("thead").offsetHeight;
+  for (var i = 0; i < Math.min(ROWS, tr.length); i++) h += tr[i].offsetHeight;
+  w.style.maxHeight = tr.length > ROWS ? (h + 2) + "px" : "none";
+}
+
+// ---- Selected comet: star chart with the camera field, light curve, night altitude, new plan ----
+function detail() {
+  var c = (S.data.comets.filter(function (x) { return x.key == S.sel; }))[0];
+  $("detail").style.display = c ? "" : "none";
+  if (!c) return;
+  if (!S.ch || S.ch.key != c.key) S.ch = { key: c.key, name: c.name, date: S.date, hour: null, span: null, view: null, r: null, sky: null, pin: null };
+  var hrs = []; for (var h = 16; h < 32; h++) hrs.push(h % 24);
+  $("detail").innerHTML = '<div style="margin-bottom:6px"><h2 style="margin:0">' + esc(c.name) + '</h2></div>' +
+    '<div class="cols"><div style="flex:999 1 520px;min-width:0">' +
+    '<div class="ctl"><label>From <input type="date" id="cFrom" min="' + S.tonight + '"></label>' +
+    '<label>Path <input type="range" id="cSpan" min="0" max="' + (SPANS.length - 1) + '" step="1"><span class="val num" id="cSpanT"></span></label>' +
+    '<label>at <select id="cHour" aria-label="Positions at local hour">' + hrs.map(function (h) { return '<option value="' + h + '">' + ("0" + h).slice(-2) + ":00</option>"; }).join("") + "</select></label>" +
+    '<label>Stars ≤ <input type="range" id="cMag" min="6" max="14" step="0.5"><span class="val num" id="cMagT"></span></label>' +
+    '<label title="Deep-sky objects to this magnitude (objects without a magnitude: shown when 10′ or larger)">Deep sky ≤ <input type="range" id="cDeep" min="6" max="16" step="0.5"><span class="val num" id="cDeepT"></span></label></div>' +
+    '<div class="cbox"><div id="chTip"></div><div id="chartBox"><div class="muted">Drawing the chart...</div></div>' +
+    '<div class="ov"><button id="zIn" aria-label="Zoom in" title="Zoom in">+</button><button id="pN" aria-label="Move north" title="North">▲</button><button id="zOut" aria-label="Zoom out" title="Zoom out">−</button>' +
+    '<button id="pE" aria-label="Move east" title="East">◀</button><button id="pR" aria-label="Reset the chart" title="Reset">↺</button><button id="pW" aria-label="Move west" title="West">▶</button>' +
+    '<span></span><button id="pS" aria-label="Move south" title="South">▼</button><span></span></div></div></div>' +
+    '<div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:12px"><div id="rinfo"></div>' + camHTML() +
+    '<div style="text-align:center;margin-top:auto"><div class="muted small" style="margin-bottom:4px">New Scheduler request</div><div class="row" style="justify-content:center;gap:6px">' +
+    '<button class="btn primary" id="addTS" title="ACP\'s Schedule Time Series form: several filters in one plan, repeats, your project (best for comets)">Time Series</button>' +
+    '<button class="btn" id="addAst" title="ACP\'s Schedule Astro-Imaging form: one filter per request, total hours split into blocks over several nights">Astro-Imaging</button></div><div class="small" id="addMsg"></div></div></div></div>';
+  $("addAst").onclick = function () { schedForm(c, "Schedule Astro-Imaging", "SAst", "sast"); };
+  $("addTS").onclick = function () { schedForm(c, "Schedule Time Series", "SPhot", "sphot"); };
+  if (c.mp) $("addMsg").innerHTML = '<span class="muted">Also numbered minor planet: sent as ' + esc(c.mp) + " (ACP minor-planet database).</span>";
+  else if (c.acp === false) { $("addAst").disabled = $("addTS").disabled = true;   // ACP's lookup would fail: "not in the database"
+    $("addMsg").innerHTML = '<span class="warn">Not in ACP\'s comet database (CometEls.txt): run "Update comet database (ACP)" below; if it is still missing, the MPC lists it under another name.</span>'; }
+  var ch = S.ch;
+  $("cFrom").value = ch.date; $("cMag").value = S.starMag; $("cMagT").textContent = S.starMag.toFixed(1);
+  $("cFrom").onchange = function () { ch.date = this.value || S.date; ch.view = null; chartLoad(); dateComet(); };
+  $("cSpan").oninput = function () { $("cSpanT").textContent = spanTxt(SPANS[+this.value]); };
+  $("cSpan").onchange = function () { ch.span = SPANS[+this.value]; ch.view = null; chartLoad(); };
+  $("cHour").onchange = function () { ch.hour = +this.value; ch.view = null; chartLoad(); };
+  $("cMag").oninput = function () { $("cMagT").textContent = (+this.value).toFixed(1); };
+  $("cDeep").value = S.deepMag; $("cDeepT").textContent = S.deepMag.toFixed(1);
+  $("cDeep").oninput = function () { $("cDeepT").textContent = (+this.value).toFixed(1); };
+  $("cDeep").onchange = function () { S.deepMag = +this.value; busy(1); setTimeout(function () { drawChart(); busy(0); }, 0); };   // no reload: filter only
+  $("cMag").onchange = function () { S.starMag = +this.value; ch.pin = null; skyLoad(); };
+  function zoom(k) { var v = ch.view; if (!v) return; var nw = Math.max(0.3, Math.min(60, v.w * k)); v.h *= nw / v.w; v.w = nw; skyLoad(); }
+  function pan(dx, dy) { var v = ch.view; if (!v) return; v.dec = Math.max(-89, Math.min(89, v.dec + dy * v.h / 4));
+    v.ra = ((v.ra + dx * v.w / 4 / Math.max(0.1, Math.cos(v.dec * Math.PI / 180))) % 360 + 360) % 360; skyLoad(); }
+  $("zIn").onclick = function () { zoom(1 / 1.5); }; $("zOut").onclick = function () { zoom(1.5); };
+  $("pN").onclick = function () { pan(0, 1); }; $("pS").onclick = function () { pan(0, -1); };
+  $("pE").onclick = function () { pan(1, 0); }; $("pW").onclick = function () { pan(-1, 0); };
+  $("pR").onclick = function () { ch.hour = ch.span = null; ch.date = S.date; $("cFrom").value = ch.date; ch.view = null; chartLoad(); dateComet(); };
+  rinfo(ch.dc && ch.dc.ctx.tonight == ch.date ? ch.dc : c); camBind();
+  if (ch.r) { ctlSync(); drawChart(); } else chartLoad();
+}
+function rinfo(c) {   // right column: values, light curve and night graph of comet c (its own night: c.ctx, else the list's)
+  var X = c.ctx || S.data, nt = X.tonight != S.data.tonight;
+  $("rinfo").innerHTML = '<div class="kv">' +
+    (nt ? '<span>Night of</span><b style="color:var(--comet)">' + dlab(X.tonight) + "</b>" : "") +
+    "<span>Magnitude</span><b>" + fx(c.pred, 1) + " predicted" + (c.obs != null ? ", " + fx(c.obs, 1) + " COBS" : "") + "</b>" +
+    "<span>Peak (COBS)</span><b>" + (c.peak != null ? fx(c.peak, 1) + (c.peakDate ? " on " + c.peakDate : "") : "&mdash;") + "</b>" +
+    "<span>Motion</span><b>" + fx(c.motion, 2) + "″/min, PA " + c.pa + "°</b>" +
+    '<span>Scheduler</span><b id="schedKv"></b>' +
+    "<span>Perihelion</span><b>" + c.peri + "</b><span>r / Δ</span><b>" + fx(c.r, 2) + " / " + fx(c.delta, 2) + " AU</b>" +
+    (c.basis ? "<span>COBS basis</span><b>" + esc(c.basis) + "</b>" : "") + '</div><div id="lc" style="margin-top:12px"></div><div id="ng" style="margin-top:12px"></div>';
+  lightCurve(c); nightGraph(c); schedInfo();
+}
+function dateComet() {   // the selected comet for the chart's date: from the list when it is the list's night, else from skyevents.asp?only=
+  var ch = S.ch, lc = (S.data.comets.filter(function (x) { return x.key == ch.key; }))[0];
+  if (ch.date == S.data.tonight) { ch.dc = null; if (lc) rinfo(lc); return; }
+  if (ch.dc && ch.dc.ctx.tonight == ch.date) { rinfo(ch.dc); return; }
+  $("ng").innerHTML = '<div class="muted small">Computing the night of ' + dlab(ch.date) + "...</div>";
+  getJSON("skyevents.asp?only=" + encodeURIComponent(ch.key) + "&date=" + ch.date + "&minalt=" + S.alt).then(function (d) {
+    if (S.ch !== ch || ch.date != d.tonight) return;
+    var c = d.comets && d.comets[0]; if (!c) { $("ng").innerHTML = '<span class="warn">No data for ' + esc(ch.key) + " on " + dlab(ch.date) + "</span>"; return; }
+    c.ctx = d; ch.dc = c; rinfo(c);
+  }).catch(function (e) { $("ng").innerHTML = '<span class="warn">' + esc(e.message) + "</span>"; });
+}
+function spanTxt(h) { return h < 48 ? h + " h" : Math.round(h / 24) + " d"; }
+function ctlSync() {
+  var ch = S.ch, r = ch.r, best = 0;
+  SPANS.forEach(function (v, i) { if (Math.abs(Math.log(v / r.spanHours)) < Math.abs(Math.log(SPANS[best] / r.spanHours))) best = i; });
+  $("cSpan").value = best; $("cSpanT").textContent = spanTxt(r.spanHours);
+  $("cHour").value = r.hour; $("cFrom").value = r.date;
+}
+function chartLoad() {
+  var ch = S.ch, key = ch.key;
+  $("chartBox").innerHTML = '<div class="muted">Drawing the chart...</div>'; busy(1);
+  getJSON("skyevents.asp?chart=" + encodeURIComponent(key) + "&date=" + ch.date + "&minalt=" + S.alt + (ch.hour != null ? "&hour=" + ch.hour : "") + (ch.span != null ? "&span=" + ch.span : ""))
+    .then(function (r) {
+      if (S.ch !== ch) return;
+      if (r.error) { busy(0); $("chartBox").innerHTML = '<span class="warn">' + esc(r.error) + "</span>"; return; }
+      ch.r = r; if (!ch.view) ch.view = { ra: r.center[0], dec: r.center[1], w: r.width, h: r.height };
+      ctlSync(); camFill(); skyLoad();
+    }).catch(function (e) { busy(0); $("chartBox").innerHTML = '<span class="warn">' + esc(e.message) + "</span>"; });
+}
+function skyLoad() {   // named stars and constellation lines (Sky Chart), NGC/IC deep sky (ngcic.txt) + PinPoint catalogue stars for the view
+  var ch = S.ch, v = ch.view, rad = 0.5 * Math.sqrt(v.w * v.w + v.h * v.h) * 1.1 + 0.2, vk = [v.ra, v.dec, v.w].map(function (x) { return x.toFixed(3); }).join();
+  var p1 = ch.skyKey == vk ? Promise.resolve(ch.sky) : getJSON("skyevents.asp?sky=1&ra=" + v.ra.toFixed(4) + "&dec=" + v.dec.toFixed(4) + "&r=" + rad.toFixed(2));
+  var pk = vk + "," + S.starMag;
+  var p2 = ch.pinKey == pk && ch.pin ? Promise.resolve(ch.pin) : getJSON("pinstars.asp?ra=" + v.ra.toFixed(4) + "&dec=" + v.dec.toFixed(4) + "&w=" + (v.w * 1.15).toFixed(2) + "&h=" + (v.h * 1.15).toFixed(2) + "&mag=" + S.starMag)
+    .catch(function (e) { return { ok: false, error: e.message }; });
+  busy(1); setTimeout(drawChart, 0);   // spinner first, redraw with what is there, then again when the data arrives
+  Promise.all([p1, p2]).then(function (a) {
+    if (S.ch !== ch) return;
+    ch.sky = a[0]; ch.skyKey = vk; ch.pin = a[1]; ch.pinKey = pk; drawChart(); busy(0);
+  }).catch(function (e) { busy(0); $("chartBox").innerHTML = '<span class="warn">' + esc(e.message) + "</span>"; });
+}
+function busy(on) { var b = document.querySelector(".cbox"); if (b) b.classList.toggle("busy", !!on); }
+function lightCurve(c) {
+  lcObs(c, function () { if (S.sel == c.key) lightCurve(c); });
+  var n = (S.obs[c.key] instanceof Array ? S.obs[c.key] : []).length;
+  $("lc").innerHTML = '<div class="muted small">Light curve: line = prediction, dots = COBS observations' + (S.obs[c.key] == "loading" ? " (loading)" : " (" + n + ")") + ", dashed = your limit.</div>" + lcSVG(c, 380, 150, false);
+  lcPopup($("lc").querySelector("svg"), c);
+}
+function lcObs(c, done) {   // COBS observations of comet c, once
+  if (S.obs[c.key]) return;
+  S.obs[c.key] = "loading";
+  getJSON("skyevents.asp?obs=" + encodeURIComponent(c.key) + "&back=" + (-c.seriesStart)).then(function (o) { S.obs[c.key] = o.obs || []; if (done) done(); })
+    .catch(function () { S.obs[c.key] = []; });
+}
+function lcPopup(el, c) {
+  var n = (S.obs[c.key] instanceof Array ? S.obs[c.key] : []).length;
+  popBind(el, "lc" + c.key + n + (c.ctx || S.data).tonight, function () { return Math.min(700, document.documentElement.clientWidth - 40); }, function (Wb) {
+    var k = S.obs[c.key], no = k instanceof Array ? k.length : 0;
+    return '<div class="row" style="justify-content:space-between"><b>' + esc(c.name) + ', light curve</b><span class="muted small num" id="lcRead">Move the mouse over the graph</span></div>' + lcSVG(c, Wb, 300, true) +
+      '<div class="muted small">Line = predicted magnitude' + (c.basis ? " (" + esc(c.basis) + ")" : "") + ", dots = COBS observations (" + (k == "loading" ? "loading" : no) + "), dashed = your limit " + S.mag.toFixed(1) + ".</div>";
+  }, function (pop, Wb) {
+    var big = $("lcBig"), xl = $("lcX"), hi = $("lcHi"), G = S.lcG;
+    big.onmousemove = function (e) {
+      var b = big.getBoundingClientRect(), X = (e.clientX - b.left) / b.width * Wb, t = Math.round(G.x0 + (X - 36) / (Wb - 44) * (G.x1 - G.x0));
+      if (t < G.x0 || t > G.x1) return;
+      var xx = G.X(t); xl.setAttribute("x1", xx); xl.setAttribute("x2", xx);
+      var near = G.pts.filter(function (p) { return Math.abs(p[0] - t) <= 0.5; }).sort(function (a, b) { return Math.abs(a[0] - t) - Math.abs(b[0] - t); });
+      if (near.length) { hi.setAttribute("cx", G.X(near[0][0])); hi.setAttribute("cy", G.Y(near[0][1])); hi.style.display = ""; } else hi.style.display = "none";
+      $("lcRead").innerHTML = "<b>" + G.day(t) + "</b> (" + (t > 0 ? "+" : "") + t + " d): predicted <b>" + fx(c.series[t - G.x0], 1) + "</b>" +
+        (near.length ? "; COBS " + near.slice(0, 4).map(function (p) { return "<b>" + p[1].toFixed(1) + "</b> " + (p[3] ? p[3] + " " : "") + p[2].substr(11, 5) + " UT"; }).join(", ") + (near.length > 4 ? " …" : "") : "");
+    };
+  });
+}
+function lcSVG(c, W, Hh, big) {   // x axis: dates of the light curve (day 0 = the chosen night)
+  var obs = S.obs[c.key] instanceof Array ? S.obs[c.key] : [], fs = big ? 12 : 10, oh = (S.site.utcOffset || 0) * 36e5;
+  var XC = c.ctx || S.data, base = Date.parse(XC.tonight + "T00:00:00Z") + 864e5 - oh;   // local midnight of that night
+  var x0 = c.seriesStart, x1 = c.seriesStart + c.series.length - 1, B = 22;
+  var pts = obs.map(function (o) { return [(Date.parse(o[0].replace(" ", "T") + ":00Z") - base) / 864e5, o[1], o[0], o[2] || ""]; }).filter(function (p) { return p[0] >= x0 && p[0] <= x1; });
+  var all = c.series.concat(pts.map(function (p) { return p[1]; })), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), sp = hi - lo;
+  var stp = sp <= 0.8 ? 0.1 : sp <= 1.6 ? 0.2 : sp <= 4 ? 0.5 : 1, pad = Math.max(0.05, sp * 0.06), mn = Math.floor((lo - pad) / stp) * stp, mx = Math.ceil((hi + pad) / stp) * stp;
+  function X(t) { return 36 + (t - x0) / (x1 - x0) * (W - 44); } function Y(v) { return 10 + (v - mn) / (mx - mn) * (Hh - B - 12); }
+  function dd(t) { return new Date(base + t * 864e5 + oh + 6e4); }
+  function day(t) { var d = dd(t); return d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + d.getUTCFullYear(); }
+  var yb = Hh - B, ax = "", lb = big ? [1, 5, 10, 15, 20, 25] : [1, 8, 15, 22];
+  for (var t = x0; t <= x1; t++) { var dt2 = dd(t), dm = dt2.getUTCDate(), on = lb.indexOf(dm) >= 0, xt = X(t).toFixed(1);
+    ax += '<line x1="' + xt + '" x2="' + xt + '" y1="' + yb + '" y2="' + (yb + (on ? 5 : 2.5)) + '" stroke="' + C.muted + '"/>';
+    if (on) ax += '<text x="' + xt + '" y="' + (Hh - 5) + '" text-anchor="middle">' + dm + (dm == 1 || big || t - x0 < 7 ? " " + MON[dt2.getUTCMonth()] : "") + "</text>";
+    if (big && on) ax += '<line x1="' + xt + '" x2="' + xt + '" y1="8" y2="' + yb + '" stroke="' + C.line + '" stroke-opacity=".35"/>'; }
+  var curve = c.series.map(function (v, i) { return X(c.seriesStart + i).toFixed(1) + "," + Y(v).toFixed(1); }).join(" ");
+  var dots = pts.map(function (p) { return '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="' + (big ? 3.4 : 2.8) + '" fill="' + C.text + '"/>'; }).join("");
+  var lim = S.mag >= mn && S.mag <= mx ? '<line x1="36" x2="' + (W - 8) + '" y1="' + Y(S.mag) + '" y2="' + Y(S.mag) + '" stroke="' + C.event + '" stroke-dasharray="6 4"/>' : "";
+  var gr = "", nt = Math.round((mx - mn) / stp), ev = big ? (nt > 12 ? 2 : 1) : Math.max(1, Math.ceil(nt / 4)), dg = stp < 1 ? 1 : 0;   // label every tick when large, about 4 when small
+  for (var j = 0; j <= nt; j++) { var v = mn + j * stp, yv = Y(v).toFixed(1), lab = j % ev == 0;
+    if (big) gr += '<line x1="' + (lab ? 36 : 31) + '" x2="' + (lab ? W - 8 : 36) + '" y1="' + yv + '" y2="' + yv + '" stroke="' + C.line + '" stroke-opacity="' + (lab ? ".5" : "1") + '"/>';
+    if (lab) gr += '<text x="30" y="' + (+yv + 4) + '" text-anchor="end" font-size="' + fs + '" fill="' + C.muted + '">' + v.toFixed(dg) + "</text>"; }
+  if (big) S.lcG = { x0: x0, x1: x1, X: X, Y: Y, pts: pts, day: day };
+  var nl = XC.tonight == S.tonight ? "tonight" : dlab(XC.tonight);
+  return '<svg viewBox="0 0 ' + W + " " + Hh + '" width="100%" style="max-width:' + W + 'px;display:block' + (big ? "" : ";cursor:zoom-in") + '" role="img" aria-label="Light curve"' + (big ? ' id="lcBig"' : "") + '>' + gr +
+    '<line x1="36" y1="8" x2="36" y2="' + yb + '" stroke="' + C.line + '"/><line x1="36" y1="' + yb + '" x2="' + (W - 8) + '" y2="' + yb + '" stroke="' + C.line + '"/>' +
+    '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="8" y2="' + yb + '" stroke="' + C.muted + '" stroke-dasharray="3 4"/><text x="' + (X(0) + 3) + '" y="' + (big ? 20 : 17) + '" font-size="' + fs + '" fill="' + C.muted + '">' + nl + "</text>" + lim +
+    '<polyline points="' + curve + '" fill="none" stroke="' + C.comet + '" stroke-width="' + (big ? 2.6 : 2) + '"/>' + dots +
+    (big ? '<line id="lcX" x1="-9" x2="-9" y1="8" y2="' + yb + '" stroke="' + C.text + '" stroke-width="1"/><circle id="lcHi" r="7" fill="none" stroke="' + C.event + '" stroke-width="2" style="display:none"/>' : "") +
+    '<g font-size="' + fs + '" fill="' + C.muted + '">' + ax + "</g></svg>";
+}
+function nightSVG(c, W, Hh, big) {   // twilight bands, comet and Moon altitude, minimum altitude, now; hours at the base
+  var X = c.ctx || S.data, N = X.night, n = N.sun.length, L = 30, R = 8, T = 10, B = 22, pw = W - L - R, ph = Hh - T - B, dx = pw / (n - 1), g = "";
+  for (var i = 0, a = 0; i <= n; i++) if (i == n || band(N.sun[i]) != band(N.sun[a])) {
+    var xa = L + Math.max(0, a - .5) * dx, xb = L + Math.min(n - 1, i - .5) * dx;
+    g += '<rect x="' + xa.toFixed(1) + '" y="' + T + '" width="' + (xb - xa + .5).toFixed(1) + '" height="' + ph + '" fill="' + band(N.sun[a]) + '"/>'; a = i; }
+  function Y(v) { return (T + ph - Math.max(0, v) / 90 * ph).toFixed(1); }
+  function pl(arr) { var p = "", on = false; arr.forEach(function (v, i) { if (v > 0) { p += (on ? "L" : "M") + (L + i * dx).toFixed(1) + " " + Y(v); on = true; } else on = false; }); return p; }
+  (big ? [15, 30, 45, 60, 75] : [30, 60]).forEach(function (v) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#ffffff" stroke-opacity=".12"/>'; });
+  g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(S.alt) + '" y2="' + Y(S.alt) + '" stroke="#ffffff" stroke-opacity=".45" stroke-dasharray="3 3"/>';
+  var t0 = Date.parse(N.t0.replace(" ", "T") + ":00Z"), lab = "", every = big || n < 60 ? 1 : 2;
+  for (var tm = Math.ceil(t0 / 36e5) * 36e5; tm <= t0 + (n - 1) * N.step * 6e4; tm += 36e5) {   // whole hours
+    var hh = new Date(tm).getUTCHours(), x = (L + (tm - t0) / 6e4 / N.step * dx).toFixed(1);
+    g += '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (T + ph + 3) + '" stroke="#ffffff" stroke-opacity=".1"/>';
+    if (hh % every == 0) lab += '<text x="' + x + '" y="' + (Hh - 7) + '" text-anchor="middle">' + ("0" + hh).slice(-2) + "</text>"; }
+  var mp = pl(N.moon); if (mp) g += '<path d="' + mp + '" fill="none" stroke="#e8e8e8" stroke-width="1.6" stroke-dasharray="5 3"/>';
+  g += '<path d="' + pl(c.alt) + '" fill="none" stroke="' + C.comet + '" stroke-width="' + (big ? 3 : 2.6) + '"/>';
+  var dk = c.alt.filter(function (v, i) { return N.sun[i] < X.sunAlt; }), mi = dk.length ? c.alt.indexOf(Math.max.apply(null, dk)) : -1;
+  if (mi >= 0) { var mxp = L + mi * dx; g += '<circle cx="' + mxp.toFixed(1) + '" cy="' + Y(c.alt[mi]) + '" r="4" fill="' + C.comet + '"/><text x="' + (mxp + (mi > n * .7 ? -6 : 6)).toFixed(1) + '" y="' + (+Y(c.alt[mi]) - 6) + '" font-size="11" fill="#ffffff"' + (mi > n * .7 ? ' text-anchor="end"' : "") + ">" + c.maxAlt + "° " + c.maxAt + "</text>"; }
+  if (N.now >= 0 && N.now <= n - 1) { var nx = (L + N.now * dx).toFixed(1); g += '<line x1="' + nx + '" x2="' + nx + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#ff5a4a" stroke-width="1.6"/><text x="' + (+nx + 4) + '" y="' + (T + ph - 4) + '" font-size="10" fill="#ff5a4a">now</text>'; }
+  var yl = (big ? [0, 15, 30, 45, 60, 75, 90] : [0, 30, 60, 90]).map(function (v) { return '<text x="' + (L - 4) + '" y="' + (+Y(v) + 4) + '" text-anchor="end">' + v + "°</text>"; }).join("");
+  if (big) g += '<line id="ngX" x1="-9" x2="-9" y1="' + T + '" y2="' + (T + ph) + '" stroke="#ffffff" stroke-width="1"/>';
+  return '<svg viewBox="0 0 ' + W + " " + Hh + '" width="100%" style="max-width:' + W + 'px;display:block" role="img" aria-label="Altitude through the night"' + (big ? ' id="ngBig"' : "") + ">" + g +
+    '<rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '" fill="none" stroke="' + C.line + '"/><g font-size="10" fill="' + C.muted + '">' + yl + lab + "</g></svg>";
+}
+// ---- floating, enlarged view of a small graph: open on mouse over (or click), stays while the mouse is on it
+function popBind(el, key, wf, hf, after) {
+  if (!el) return;
+  var pop = $("ngPop"); if (!pop) { pop = document.createElement("div"); pop.id = "ngPop"; document.body.appendChild(pop); }
+  function close() { clearTimeout(pop.tmr); pop.tmr = setTimeout(function () { pop.style.display = "none"; pop.dataset.k = ""; }, 200); }
+  function open() {
+    clearTimeout(pop.tmr); if (pop.style.display == "block" && pop.dataset.k == key) return;
+    var Wb = wf(); pop.dataset.k = key; pop.style.width = Wb + "px"; pop.innerHTML = hf(Wb); pop.style.display = "block";
+    var R = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight, ph = pop.offsetHeight, x;
+    if (R.left - Wb - 30 >= 6) x = R.left - Wb - 30; else if (R.right + Wb + 30 <= vw - 6) x = R.right + 10; else x = Math.max(6, (vw - Wb - 20) / 2);
+    var y = Math.max(6, Math.min(vh - ph - 6, R.top + R.height / 2 - ph / 2));
+    if (x == Math.max(6, (vw - Wb - 20) / 2) && R.bottom + 6 + ph <= vh) y = R.bottom + 6;   // centred: below the graph if it fits
+    pop.style.left = x + "px"; pop.style.top = y + "px";
+    pop.onmouseenter = function () { clearTimeout(pop.tmr); }; pop.onmouseleave = close;
+    if (after) after(pop, Wb);
+  }
+  el.onmouseenter = open; el.onmouseleave = close; el.addEventListener("click", open);
+}
+function ngPopup(el, c) {   // the night altitude graph of comet c, large, with a crosshair readout and the night's times
+  var X = c.ctx || S.data, N = X.night;
+  popBind(el, "ng" + c.key + X.tonight, function () { return Math.min(700, document.documentElement.clientWidth - 40); }, function (Wb) {
+    return '<div class="row" style="justify-content:space-between"><b>' + esc(c.name) + ", night of " + dlab(X.tonight) + '</b><span class="muted small num" id="ngRead">Move the mouse over the graph</span></div>' +
+      nightSVG(c, Wb, 300, true) + nightTimes(c);
+  }, function (pop, Wb) {
+    var big = $("ngBig"), xl = $("ngX"), n = N.sun.length, t0 = Date.parse(N.t0.replace(" ", "T") + ":00Z");
+    big.onmousemove = function (e) {
+      var b = big.getBoundingClientRect(), X = (e.clientX - b.left) / b.width * Wb, i = Math.round((X - 30) / ((Wb - 38) / (n - 1)));
+      if (i < 0 || i >= n) return;
+      var xx = 30 + i * (Wb - 38) / (n - 1); xl.setAttribute("x1", xx); xl.setAttribute("x2", xx);
+      $("ngRead").textContent = ntT(t0 + i * N.step * 6e4, t0) + "  comet " + Math.round(c.alt[i]) + "°, Moon " + Math.round(N.moon[i]) + "°, Sun " + Math.round(N.sun[i]) + "°";
+    };
+  });
+}
+function ntT(ms, t0) {   // local time from the night curve, "+1" after midnight
+  var tm = new Date(ms); return ("0" + tm.getUTCHours()).slice(-2) + ":" + ("0" + tm.getUTCMinutes()).slice(-2) + (tm.getUTCDate() != new Date(t0).getUTCDate() ? " +1" : "");
+}
+function nightGraph(c) {
+  var X = c.ctx || S.data, N = X.night;
+  $("ng").innerHTML = '<div class="muted small">Night of ' + dlab(X.tonight) + ", comet altitude (solid), Moon altitude (dashed, " + N.illum + "% lit)</div>" + nightSVG(c, 380, 170, false);
+  ngPopup($("ng").querySelector("svg"), c);
+}
+// ---- camera frame on the chart: ACP values (camera / rotator / run logs / settings in skyevents.asp) or your own, kept in this browser
+function camHTML() {
+  function nb(id, l, st) { return '<label>' + l + '<input type="number" id="' + id + '" step="' + st + '"></label>'; }
+  return '<div id="cam" class="small"><div class="row" style="gap:8px"><label style="display:flex;gap:4px;align-items:center;font-weight:600"><input type="checkbox" id="camOn"> Camera frame</label>' +
+    '<span class="muted" id="camSrc"></span></div><div class="cf">' + nb("camFl", "FL mm", 1) + nb("camPix", "Pixel µm", 0.01) + nb("camX", "X px", 1) + nb("camY", "Y px", 1) + nb("camRot", "Rot. °", 0.1) +
+    '</div><div class="row" style="gap:8px;margin-top:4px"><span class="num" id="camFov"></span><button class="btn" id="camReset" style="min-height:24px;padding:0 8px;font-size:12px">ACP values</button></div></div>';
+}
+function camLoad() { try { return JSON.parse(localStorage.getItem("skyevents.cam") || "null"); } catch (e) { return null; } }
+function camSave() { try { localStorage.setItem("skyevents.cam", JSON.stringify(S.cam)); } catch (e) {} }
+function camFill() {   // the form from S.cam; ACP values when you have not changed them
+  if (!$("cam")) return;
+  var F = S.ch && S.ch.r && S.ch.r.fov, K = S.cam || (S.cam = camLoad() || { on: false });
+  if (F && !K.custom) { K.fl = F.fl; K.pix = F.pix; K.px = F.px[0]; K.py = F.px[1]; K.rot = Math.round(F.pa * 10) / 10; }
+  $("camOn").checked = !!K.on;
+  [["camFl", "fl"], ["camPix", "pix"], ["camX", "px"], ["camY", "py"], ["camRot", "rot"]].forEach(function (a) { $(a[0]).value = K[a[1]] != null ? K[a[1]] : ""; });
+  var nm = { camera: "camera", settings: "defaults", log: "ACP log", rotator: "rotator" }, u = [];
+  if (F) [F.pxSrc, F.src, F.paSrc].forEach(function (x) { x = nm[x] || x; if (x && u.indexOf(x) < 0) u.push(x); });
+  $("camSrc").textContent = K.custom ? "your values" : u.length ? "from " + u.join(", ") : "";
+  var sc = K.fl > 0 && K.pix > 0 ? 206.265 * K.pix / K.fl : 0, fw = sc * K.px / 60, fh = sc * K.py / 60;
+  $("camFov").textContent = sc ? (fw > 120 ? (fw / 60).toFixed(2) + "° × " + (fh / 60).toFixed(2) + "°" : fw.toFixed(1) + "′ × " + fh.toFixed(1) + "′") + ", " + sc.toFixed(2) + "″/px" : "";
+}
+function camBind() {
+  camFill();
+  $("camOn").onchange = function () { S.cam.on = this.checked; camSave(); drawChart(); };
+  [["camFl", "fl"], ["camPix", "pix"], ["camX", "px"], ["camY", "py"], ["camRot", "rot"]].forEach(function (a) {
+    $(a[0]).onchange = function () { var v = parseFloat(this.value); if (isNaN(v)) return; S.cam[a[1]] = v; S.cam.custom = true; S.cam.on = $("camOn").checked = true; camSave(); camFill(); drawChart(); }; });
+  $("camReset").onclick = function () { S.cam.custom = false; camSave(); camFill(); drawChart(); };
+}
+function nightTimes(c) {   // times read from the 15-min curves (to about a minute)
+  var N = (c.ctx || S.data).night, t0 = Date.parse(N.t0.replace(" ", "T") + ":00Z");
+  function tt(i) { return ntT(t0 + i * N.step * 6e4, t0); }
+  function cr(a, lvl, up) { for (var i = 1; i < a.length; i++) { var p = a[i - 1] - lvl, q = a[i] - lvl; if (up ? (p < 0 && q >= 0) : (p >= 0 && q < 0)) return tt(i - 1 + p / (p - q)); } return "–"; }
+  function above(a, b, al) { var hi = al[0] >= S.alt; return a == "–" && b == "–" ? (hi ? "all night" : "never") : (a == "–" ? "until " + b : b == "–" ? "from " + a : a + " – " + b); }
+  function row(k, e, m) { return "<tr><th>" + k + "</th><td>" + e + "</td><td>" + m + "</td></tr>"; }
+  var h = '<div class="cols" style="margin-top:8px;font-size:12px"><table><tr><th></th><th class="muted">evening</th><th class="muted">morning</th></tr>' +
+    row("Sun set / rise", cr(N.sun, -0.833, false), cr(N.sun, -0.833, true)) + row("Civil twilight", cr(N.sun, -6, false), cr(N.sun, -6, true)) +
+    row("Nautical twilight", cr(N.sun, -12, false), cr(N.sun, -12, true)) + row("Amateur astro. twilight", cr(N.sun, -15, false), cr(N.sun, -15, true)) + row("Astronomical twilight", cr(N.sun, -18, false), cr(N.sun, -18, true)) + "</table>" +
+    "<table>" + "<tr><th>Moon rises / sets</th><td>" + cr(N.moon, 0, true) + " / " + cr(N.moon, 0, false) + " (" + N.illum + "% lit)</td></tr>" +
+    "<tr><th>Comet rises / sets</th><td>" + rsTxt(c.rise) + " / " + rsTxt(c.set) + "</td></tr>" +
+    "<tr><th>Comet above " + S.alt + "°</th><td>" + above(cr(c.alt, S.alt, true), cr(c.alt, S.alt, false), c.alt) + "</td></tr>" +
+    "<tr><th>Highest, sunset to sunrise</th><td>" + c.maxAlt + "° at " + c.maxAt + (c.maxNext ? " +1" : "") + "</td></tr></table></div>";
+  return h.replace(/<th>/g, '<th style="text-align:left;font-weight:normal;color:var(--muted);padding-right:10px">');
+}
+var GREEK = "αβγδεζηθικλμνξοπρστυφχψω";
+function bayer(b) { if (!b) return ""; if (b.charAt(0) != "g") return b; var n = +b.substr(1, 2); return (GREEK.charAt(n - 1) || "") + b.substr(3); }
+function drawChart() {
+  var ch = S.ch, r = ch.r, v = ch.view, sky = ch.sky || { stars: [], deep: [], lines: [], missing: "" }, pin = ch.pin;
+  if (!r || !v) return;
+  var D = Math.PI / 180, box = $("chartBox"), Wp = Math.min(CHART_W, box.clientWidth || CHART_W);
+  var ra0 = v.ra * D, de0 = v.dec * D, xh = Math.tan(v.w / 2 * D), yh = Math.tan(v.h / 2 * D), s = Wp / (2 * xh), Hp = Math.round(2 * yh * s), cx = Wp / 2, cy = Hp / 2;
+  function P(ra, de) {   // gnomonic, north up, east left
+    ra *= D; de *= D;
+    var cc = Math.sin(de0) * Math.sin(de) + Math.cos(de0) * Math.cos(de) * Math.cos(ra - ra0); if (cc < 0.2) return null;
+    return [cx - Math.cos(de) * Math.sin(ra - ra0) / cc * s, cy - (Math.cos(de0) * Math.sin(de) - Math.sin(de0) * Math.cos(de) * Math.cos(ra - ra0)) / cc * s];
+  }
+  function inside(p, m) { return p && p[0] > -m && p[0] < Wp + m && p[1] > -m && p[1] < Hp + m; }
+  function f(p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }
+  var lineC = C.dark || C.red ? "#ffffff" : "#000000", HV = [];   // HV: hover targets [x, y, radius, html]
+  function hv(p, rr, h) { HV.push([p[0], p[1], rr, h]); }
+  var o = ['<svg viewBox="0 0 ' + Wp + " " + Hp + '" width="100%" style="max-width:' + Wp + 'px;display:block;border-radius:6px" role="img" aria-label="Star chart with the camera field and the comet path">',
+    '<rect width="' + Wp + '" height="' + Hp + '" fill="' + C.sky + '"/>'];
+  // RA/Dec grid with labels at the left and bottom edges
+  var decStep = [0.25, 0.5, 1, 2, 5, 10].filter(function (x) { return v.h / x <= 8; })[0] || 10;
+  var cosd = Math.max(.2, Math.cos(v.dec * D)), raStepM = [1, 2, 4, 5, 10, 20, 30, 60, 120].filter(function (x) { return v.w / cosd / (x / 4) <= 8; })[0] || 120;
+  var g = "", lab = [], dLo = Math.floor((v.dec - v.h) / decStep) * decStep;
+  for (var dd = dLo; dd <= v.dec + v.h; dd += decStep) { if (Math.abs(dd) >= 90) continue; var p = "", best = null;
+    for (var a = -v.w * 2; a <= v.w * 2; a += v.w / 40) { var q = P(v.ra + a / Math.max(.1, Math.cos(dd * D)), dd); if (!q) continue;
+      p += (p ? "L" : "M") + f(q); if (q[0] >= 4 && q[1] > 10 && q[1] < Hp - 6 && (!best || q[0] < best[0])) best = q; }
+    g += p; if (best) lab.push('<text x="4" y="' + (best[1] - 3).toFixed(1) + '">' + (dd > 0 ? "+" : "") + (+dd.toFixed(2)) + "°</text>"); }
+  var raStep = raStepM / 4, aLo = Math.floor((v.ra - v.w / cosd * 1.5) / raStep) * raStep;
+  for (var aa = aLo; aa <= v.ra + v.w / cosd * 1.5; aa += raStep) { var p2 = "", bb = null;
+    for (var d2 = v.dec - v.h * 1.5; d2 <= v.dec + v.h * 1.5; d2 += v.h / 30) { if (Math.abs(d2) > 89.5) continue; var q2 = P(aa, d2); if (!q2) continue;
+      p2 += (p2 ? "L" : "M") + f(q2); if (q2[1] <= Hp - 4 && q2[0] > 30 && q2[0] < Wp - 20 && (!bb || q2[1] > bb[1])) bb = q2; }
+    g += p2; var A = ((aa % 360) + 360) % 360 / 15, hh = Math.floor(A + 1e-9), mm = Math.round((A - hh) * 60); if (mm == 60) { hh++; mm = 0; }
+    if (bb) lab.push('<text x="' + (bb[0] + 3).toFixed(1) + '" y="' + (Hp - 5) + '">' + (hh % 24) + "h" + (mm ? ("0" + mm).slice(-2) + "m" : "") + "</text>"); }
+  o.push('<path d="' + g + '" fill="none" stroke="' + lineC + '" stroke-opacity=".15" stroke-width=".8"/><g font-size="10" fill="' + lineC + '" fill-opacity=".55">' + lab.join("") + "</g>");
+  // constellation lines
+  var cl = ""; sky.lines.forEach(function (L) { var p1 = P(L[0], L[1]), p3 = P(L[2], L[3]); if (p1 && p3) cl += "M" + f(p1) + "L" + f(p3); });
+  o.push('<path d="' + cl + '" fill="none" stroke="' + C.event + '" stroke-opacity=".35" stroke-width="1"/>');
+  // deep sky: NGC/IC (ngcic.txt), symbol by type, size and angle to scale (at least 5 px)
+  var DT = { G: "galaxy", GPair: "galaxy pair", GTrpl: "galaxy triplet", GGroup: "galaxy group", OCl: "open cluster", GCl: "globular cluster", "*Ass": "stellar association",
+    "Cl+N": "cluster with nebula", PN: "planetary nebula", HII: "HII region", EmN: "emission nebula", Neb: "nebula", RfN: "reflection nebula", SNR: "supernova remnant", DrkN: "dark nebula" };
+  function dcol(h) { return C.red ? "#c02828" : legible(h, 3); }
+  var DC = { gal: dcol("#ff8f70"), cl: dcol("#ffd166"), neb: dcol("#6fdc8c"), pn: dcol("#5ec8ff"), dk: C.muted }, pxDeg = s * D, dg = {}, nD = 0;
+  var dvis = sky.deep.filter(function (d) { return (d[3] !== null ? d[3] <= S.deepMag : d[4] >= 10) && inside(P(d[0], d[1]), 60); }), many = dvis.length > 150;
+  dvis.forEach(function (d) {
+    var p = P(d[0], d[1]), t = d[2], ra2 = Math.max(4, d[4] / 120 * pxDeg), rb = Math.max(3, (d[5] || d[4]) / 120 * pxDeg), sym, cls;
+    if (/^G/.test(t)) { cls = "gal"; sym = '<ellipse rx="' + ra2.toFixed(1) + '" ry="' + Math.min(ra2, rb).toFixed(1) + '"' + (d[6] !== null ? ' transform="rotate(' + (90 - d[6]) + ')"' : "") + "/>"; }
+    else if (t == "OCl" || t == "*Ass") { cls = "cl"; sym = '<circle r="' + ra2.toFixed(1) + '" stroke-dasharray="3 2"/>'; }
+    else if (t == "GCl") { cls = "cl"; sym = '<circle r="' + ra2.toFixed(1) + '"/><path d="M-' + ra2.toFixed(1) + " 0H" + ra2.toFixed(1) + "M0-" + ra2.toFixed(1) + "V" + ra2.toFixed(1) + '"/>'; }
+    else if (t == "Cl+N") { cls = "neb"; sym = '<rect x="-' + ra2.toFixed(1) + '" y="-' + rb.toFixed(1) + '" width="' + (2 * ra2).toFixed(1) + '" height="' + (2 * rb).toFixed(1) + '"/><circle r="' + (Math.min(ra2, rb) * .6).toFixed(1) + '" stroke-dasharray="3 2"/>'; }
+    else if (t == "PN") { var q = Math.max(3, ra2); cls = "pn"; sym = '<circle r="' + q.toFixed(1) + '"/><path d="M0-' + q.toFixed(1) + "v-3M0 " + q.toFixed(1) + "v3M-" + q.toFixed(1) + " 0h-3M" + q.toFixed(1) + ' 0h3"/>'; }
+    else { cls = t == "DrkN" ? "dk" : "neb"; sym = '<rect x="-' + ra2.toFixed(1) + '" y="-' + rb.toFixed(1) + '" width="' + (2 * ra2).toFixed(1) + '" height="' + (2 * rb).toFixed(1) + '"' + (t == "DrkN" || t == "SNR" ? ' stroke-dasharray="3 2"' : "") + "/>"; }
+    var lab = d[8] ? "M" + d[8] : d[7], show = !many || d[8] || (d[3] !== null && d[3] <= 11) || d[4] >= 8;
+    hv(p, ra2, "<b>" + esc(d[8] ? "M" + d[8] + " · " + d[7] : d[7]) + "</b>" + (d[9] ? "<br>" + esc(d[9]) : "") + "<br>" + esc(DT[t] || t) +
+      (d[3] !== null ? ", mag " + d[3] : "") + (d[4] ? ", " + d[4] + (d[5] && d[5] != d[4] ? "′ × " + d[5] : "") + "′" : ""));
+    dg[cls] = (dg[cls] || "") + '<g transform="translate(' + f(p) + ')">' + sym + (show ? '<text x="' + (ra2 + 3).toFixed(1) + '" y="4" stroke="none">' + esc(lab) + "</text>" : "") + "</g>"; nD++; });
+  for (var cl2 in dg) o.push('<g fill="none" stroke="' + DC[cl2] + '" font-size="10">' + dg[cl2].replace(/<text /g, '<text fill="' + DC[cl2] + '" ') + "</g>");
+  // stars: dots from the PinPoint catalogue (GSC); the Sky Chart bright stars only for names (dots too if PinPoint failed)
+  var lim = Math.max(6.5, pin && pin.ok ? S.starMag : 6.5), k = 5.2 / (lim + 2.3);
+  function rad(m) { return Math.max(.55, Math.min(5.5, .5 + (lim + .8 - m) * k)); }
+  var st = "", sl = "", nPin = 0, pinOk = pin && pin.ok;
+  if (pinOk) pin.stars.forEach(function (x) { var p = P(x[0], x[1]); if (!inside(p, 5)) return; nPin++; hv(p, rad(x[2]), "Star, mag " + x[2]);
+    st += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + rad(x[2]).toFixed(2) + '"/>'; });
+  sky.stars.forEach(function (x) { var p = P(x[0], x[1]); if (!inside(p, 5)) return;
+    var rr = rad(x[2]), nm = x[3] || bayer(x[4]);
+    if (nm || !pinOk) hv(p, rr + 1, "<b>" + esc(x[3] || bayer(x[4]) || "Star") + "</b>" + (x[3] && x[4] ? " (" + bayer(x[4]) + ")" : "") + "<br>mag " + x[2]);
+    if (!pinOk) st += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + rr.toFixed(2) + '"/>';
+    if (nm) sl += '<text x="' + (p[0] + rr + 2).toFixed(1) + '" y="' + (p[1] - rr).toFixed(1) + '">' + esc(nm) + "</text>"; });
+  o.push('<g fill="' + C.star + '">' + st + '</g><g font-size="10" fill="' + C.star + '" fill-opacity=".7">' + sl + "</g>");
+  // Scheduler targets in the field (not comets: those have no fixed position)
+  var stg = "", sc = S.sched && S.sched.ok ? S.sched.targets : [], sdone = {};
+  sc.forEach(function (t) { if (!isFinite(t.ra) || !isFinite(t.dec) || (t.ra == 0 && t.dec == 0) || t.key == S.sel) return;
+    var p = P(t.ra, t.dec); if (!inside(p, 10)) return; var k = t.n + "|" + t.ra; if (sdone[k]) { sdone[k].push(t); return; } sdone[k] = [t];
+    stg += '<rect x="' + (p[0] - 6).toFixed(1) + '" y="' + (p[1] - 6).toFixed(1) + '" width="12" height="12"/><text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 18).toFixed(1) + '" text-anchor="middle" stroke="none" fill="' + C.event + '">' + esc(t.n) + "</text>";
+    HV.push([p[0], p[1], 7, null, sdone[k]]); });
+  if (stg) o.push('<g fill="none" stroke="' + C.event + '" stroke-width="1.4" font-size="11" font-weight="600">' + stg + "</g>");
+  // camera frame (optional): centred on the comet, rotated to the sky position angle
+  var K = S.cam;
+  if (K && K.on && K.fl > 0 && K.pix > 0) {
+    var fw = 206.265 * K.pix / K.fl * K.px / 3600, fh = 206.265 * K.pix / K.fl * K.py / 3600, ctr = P(r.center[0], r.center[1]) || [cx, cy];
+    var th = K.rot * D, U = [-Math.sin(th), -Math.cos(th)], R = [Math.cos(th), -Math.sin(th)], hw = Math.tan(fw / 2 * D) * s, hh2 = Math.tan(fh / 2 * D) * s;
+    var cn = function (a, b) { return [ctr[0] + a * hw * R[0] + b * hh2 * U[0], ctr[1] + a * hw * R[1] + b * hh2 * U[1]]; };
+    var k1 = cn(-1, 1), k2 = cn(1, 1), k3 = cn(1, -1), k4 = cn(-1, -1), top = cn(0, 1), tk = [top[0] + U[0] * 8, top[1] + U[1] * 8];
+    o.push('<path d="M' + f(k1) + "L" + f(k2) + "L" + f(k3) + "L" + f(k4) + 'Z" fill="none" stroke="' + C.event + '" stroke-width="1.6"/><path d="M' + f(top) + "L" + f(tk) + '" stroke="' + C.event + '" stroke-width="1.6"/>');
+    var lp = [k1, k2, k3, k4].sort(function (a, b) { return a[1] - b[1] || a[0] - b[0]; })[0];
+    o.push('<text x="' + (lp[0] + 4).toFixed(1) + '" y="' + (lp[1] + 14).toFixed(1) + '" font-size="11" font-weight="600" fill="' + C.event + '" stroke="' + C.sky + '" stroke-width="3" paint-order="stroke">' + fw.toFixed(2) + "° × " + fh.toFixed(2) + "°, PA " + (+K.rot).toFixed(1) + "°</text>");
+  }
+  // comet path: line, a dot per tick (filled when above the minimum altitude), spaced labels
+  var pl = r.path.map(function (q) { return P(q.ra, q.dec); }).filter(Boolean).map(f).join(" L");
+  if (pl) o.push('<path d="M' + pl + '" fill="none" stroke="' + C.comet + '" stroke-width="2.2" stroke-linejoin="round"/>');
+  var ticks = r.path.filter(function (q) { return q.tick; }), lastL = null, daily = r.tickHours >= 24;
+  var pe = ticks.length ? P(ticks[ticks.length - 1].ra, ticks[ticks.length - 1].dec) : null;
+  ticks.forEach(function (q, i) {
+    var p = P(q.ra, q.dec); if (!p) return;
+    var lbl = daily ? dlab(q.label) : q.label.substr(11, 5), end = i == ticks.length - 1;
+    hv(p, 5, "<b>" + esc(S.ch.name || S.sel) + "</b><br>" + esc(q.label) + "<br>mag " + q.mag + ", altitude " + q.alt + "°");
+    o.push('<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (i == 0 ? 5 : 3.5) + '" fill="' + (q.alt >= r.minalt ? C.comet : C.sky) + '" stroke="' + C.comet + '" stroke-width="1.6"><title>' +
+      esc(q.label + ", mag " + q.mag + ", altitude " + q.alt + "°") + "</title></circle>");
+    if (!lastL || end || (Math.hypot(p[0] - lastL[0], p[1] - lastL[1]) > 46 && (!pe || Math.hypot(p[0] - pe[0], p[1] - pe[1]) > 46))) {
+      lastL = p; o.push('<text x="' + (p[0] + 7).toFixed(1) + '" y="' + (p[1] - 7).toFixed(1) + '" font-size="12" font-weight="600" fill="' + C.comet + '" stroke="' + C.sky + '" stroke-width="3" paint-order="stroke">' + lbl + "</text>"); }
+  });
+  var pxd = s * D, sc = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 1200].map(function (m) { return m / 60; }).filter(function (g2) { return g2 * pxd <= Wp / 5; }).pop() || 1 / 60;
+  var sl2 = sc * pxd, sx = Wp - 14 - sl2, sy = Hp - 24, stx = sc >= 1 ? sc + "°" : Math.round(sc * 60) + "′";
+  o.push('<g stroke="' + lineC + '" stroke-width="1.5" fill="none"><path d="M' + sx.toFixed(1) + " " + (sy - 4) + "V" + sy + "H" + (sx + sl2).toFixed(1) + "V" + (sy - 4) + '"/></g><text x="' + (sx + sl2 / 2).toFixed(1) + '" y="' + (sy - 6) + '" font-size="11" text-anchor="middle" fill="' + lineC + '" stroke="' + C.sky + '" stroke-width="3" paint-order="stroke">' + stx + "</text>");
+  o.push('<g font-size="11" fill="' + C.event + '"><text x="' + (Wp - 14) + '" y="16" text-anchor="middle">N</text><path d="M' + (Wp - 14) + ' 20V40M' + (Wp - 14) + ' 40H' + (Wp - 34) + '" stroke="' + C.event + '" fill="none"/><text x="' + (Wp - 44) + '" y="44">E</text></g></svg>');
+  var CATS = { 0: "GSC 1.1", 1: "USNO SA2.0", 3: "GSC 1.1", 4: "Tycho-2", 5: "USNO A2.0", 6: "UCAC2", 7: "USNO B1.0", 10: "UCAC3", 11: "UCAC4", 12: "ATLAS" };
+  var last = ticks.length ? ticks[ticks.length - 1].label : r.start, every = r.tickHours >= 24 ? (r.tickHours == 24 ? "a dot per day" : "a dot every " + r.tickHours / 24 + " days") : "a dot every " + r.tickHours + " h";
+  o.push('<div class="muted small" style="margin-top:4px">' + dlab(r.start) + " " + r.start.substr(11) + " → " + dlab(last) + (r.tickHours < 24 ? " " + last.substr(11) : "") + ", " + every + " (filled above " + r.minalt + "°). " +
+    (!pin ? "Loading catalogue stars." : pin.ok ? "Stars to mag " + S.starMag.toFixed(1) + " (" + (CATS[pin.catalog] || "PinPoint") + ")." : '<span class="warn">PinPoint stars not available: ' + esc(pin.error) + "</span>") +
+    (nD ? " Deep sky: " + [["gal", "galaxies"], ["cl", "clusters"], ["neb", "nebulae"], ["pn", "planetary nebulae"]].map(function (x) { return '<span style="color:' + DC[x[0]] + '">' + x[1] + "</span>"; }).join(", ") + " to mag " + S.deepMag.toFixed(1) + " (NGC/IC, OpenNGC)." : "") +
+    (sky.missing ? ' <span class="warn">Missing data file(s) in ac\\ or ac\\SkyChart: ' + esc(sky.missing) + "</span>" : "") + "</div>");
+  box.innerHTML = o.join("").replace(/<title>[^<]*<\/title>/g, "");
+  chartHover(box.querySelector("svg"), HV, Wp);
+}
+
+function chartHover(sv, HV, Wp) {   // tooltip for the nearest object under the mouse
+  var tip = $("chTip"); if (!sv || !tip) return;
+  sv.onmousemove = function (e) {
+    var b = sv.getBoundingClientRect(), k = Wp / b.width, x = (e.clientX - b.left) * k, y = (e.clientY - b.top) * k, best = null, bd = 1e9;
+    HV.forEach(function (h) { var d = Math.hypot(h[0] - x, h[1] - y); if (d <= Math.max(h[2] + 3, 6) && d - h[2] * .3 <= bd) { bd = d - h[2] * .3; best = h; } });
+    if (!best) { tip.style.display = "none"; return; }
+    tip.innerHTML = best[3] || best[4].map(function (t) { return "<b>" + esc(t.n) + "</b><br>Scheduler: " + esc(t.plan) + " (" + esc(t.proj) + (t.done ? ", completed" : t.off ? ", disabled" : "") + ")"; }).join("<br>");
+    var cb = sv.parentNode.parentNode.getBoundingClientRect(), tx = e.clientX - cb.left + 14, ty = e.clientY - cb.top + 14;
+    tip.style.display = "block"; if (tx + tip.offsetWidth > cb.width) tx = e.clientX - cb.left - tip.offsetWidth - 10;
+    tip.style.left = tx + "px"; tip.style.top = ty + "px";
+  };
+  sv.onmouseleave = function () { tip.style.display = "none"; };
+}
+
+// ---- New Scheduler request: open ACP's own form (tiddler) in the web UI, fill the target as "CT <comet>" and run its
+//      "Get Coordinates or Ephemeris" lookup (MPCCOMET database), which switches the form to orbital elements
+function ctName(c) {   // numbered comet: 5 digits, "CT 0107P" (ACP Help, Asteroids and Comets); others: designation, "CT C/2026 A2"
+  var m = /^(\d+)([PDI])/.exec(c.key);
+  return "CT " + (m ? ("0000" + m[1]).slice(-4) + m[2] : c.key);
+}
+function schedForm(c, title, pre, lk) {
+  var P = window.parent, m = $("addMsg");
+  if (P == window || !P.story) { m.innerHTML = '<span class="warn">Open this page from the ACP web UI tiddler.</span>'; return; }
+  try { P.story.displayTiddler(null, title, null, false, false); } catch (e) { m.innerHTML = '<span class="warn">Cannot open "' + esc(title) + '": ' + esc(e.message) + "</span>"; return; }
+  var n = 0;
+  (function fill() {
+    var d = P.document, t = d.getElementById(pre + "Target"), a = d.getElementById(lk + "_getCoords");
+    if (!t || !a) { if (++n < 40) return setTimeout(fill, 150); m.innerHTML = '<span class="warn">"' + esc(title) + '" not found (log in, or check the tiddler name).</span>'; return; }
+    t.value = c.mp || ctName(c);
+    try { P.config.macros.PersistentForm.onChange({ target: t }); } catch (e) {}   // keep it like a typed value
+    a.click();                                                                    // ACP's lookup fills the form for a comet
+    try { (P.story.getTiddler(title) || t).scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    m.innerHTML = '<span class="muted">' + esc(title) + ": target " + esc(c.mp || ctName(c)) + "</span>";
+  })();
+}
+
+// ---- Data: when the COBS data and ACP's comet database were last updated ----
+function ago(ms) { if (!ms) return ""; var a = (Date.now() - ms) / 36e5; return a < 1 ? Math.round(a * 60) + " min ago" : a < 48 ? Math.round(a) + " h ago" : Math.round(a / 24) + " days ago"; }
+function when(ms) { return new Date(ms).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " (" + ago(ms) + ")"; }
+function sources(src) { S.src = src; dataInfo(); }
+function schedLoad() {   // Scheduler targets: comet panel ("in Scheduler") and chart markers
+  getJSON("skyevents.asp?sched=1").then(function (r) { S.sched = r; if (S.data && S.sel) { schedInfo(); if (S.ch && S.ch.r) drawChart(); } })
+    .catch(function (e) { S.sched = { ok: false, error: e.message, targets: [] }; });
+}
+function schedInfo() {
+  var el = $("schedKv"), c = S.sel; if (!el) return;
+  var sc = S.sched; if (!sc) { el.innerHTML = '<span class="muted">reading...</span>'; return; }
+  if (!sc.ok) { el.innerHTML = '<span class="warn">' + esc(sc.error) + "</span>"; return; }
+  var t = sc.targets.filter(function (x) { return x.key == c || x.plan.indexOf(c + " ") == 0 || x.plan == c; }), seen = {};
+  t = t.filter(function (x) { return seen[x.plan] ? false : (seen[x.plan] = true); });
+  el.innerHTML = t.length ? t.map(function (x) { return esc(x.plan) + ' <span class="muted">(' + esc(x.proj) + (x.done ? ", completed" : x.off ? ", disabled" : "") + ")</span>"; }).join("<br>") : '<span class="muted">not in Scheduler</span>';
+}
+function status() {
+  getJSON("skyevents.asp?status=1").then(function (s) { S.files = s.error ? null : s.files; S.filesErr = s.error || ""; dataInfo(); })
+    .catch(function (e) { S.files = null; S.filesErr = "skyevents.asp?status=1 failed: " + e.message; dataInfo(); });
+}
+function dbDate() { var f = (S.files || []).filter(function (x) { return x.name == "Comet database (ACP)"; })[0]; return f && f.ok ? f.date : 0; }
+function dataInfo() {
+  var h = "", src = S.src || [], bad = src.filter(function (x) { return x.error; }), d = src.reduce(function (m, x) { return x.date && x.date > m ? x.date : m; }, 0);
+  h += "<span>COBS data</span><span>" + (d ? when(d) : "&mdash;") + (bad.length ? ' <span class="warn">download failed: ' + esc(bad[0].error) + "</span>" : "") + "</span>";
+  var f = (S.files || []).filter(function (x) { return x.name == "Comet database (ACP)"; })[0];
+  h += "<span>Comet database (ACP)</span><span>" + (f ? (f.ok ? when(f.date) + (Date.now() - f.date > 30 * 864e5 ? ' <span class="warn">old</span>' : "") : "missing") : S.filesErr ? '<span class="warn">' + esc(S.filesErr) + "</span>" : "&mdash;") + "</span>";
+  $("dataInfo").innerHTML = h;
+}
+$("refC").onclick = function () { S.obs = {}; S.chart = {}; S.ch = null; load(true); };
+$("updC").onclick = function () {   // stock arunscript.asp starts the ACP script (comets only, quick)
+  if (!confirm("Start UpdateComets.js in ACP now? It refreshes ACP's comet database from the MPC.")) return;
+  var b = this; b.disabled = true;
+  fetch("arunscript.asp?UpdateComets.js", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.text(); })
+    .then(function (t) { msg(esc(t.replace(/<[^>]*>/g, "").trim() || "UpdateComets.js started.") + " Follow it in the run log (System Status); waiting for the new comet database...");
+      var f0 = dbDate(), n = 0;
+      (function poll() {   // every 10 s, up to 5 min, until MPCCOMET.mdb has a newer date
+        getJSON("skyevents.asp?status=1").then(function (s) { S.files = s.error ? null : s.files; S.filesErr = s.error || ""; dataInfo();
+          var f1 = dbDate();
+          if (f1 && f1 > (f0 || 0)) { b.disabled = false; S.note = "Comet database updated " + when(f1) + "."; msg(S.note); setTimeout(function () { S.note = null; msg(""); }, 30000); load(); }   // reload: new "in ACP" flags
+          else if (++n < 30) setTimeout(poll, 10000);
+          else { b.disabled = false; msg('<span class="warn">No new comet database after 5 minutes: check the ACP run log.</span>'); } })
+          .catch(function () { if (++n < 30) setTimeout(poll, 10000); else b.disabled = false; });
+      })(); })
+    .catch(function (e) { msg("Could not start UpdateComets.js (" + esc(e.message) + ")."); b.disabled = false; });
+};
+</script>
+</body>
+</html>
