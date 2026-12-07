@@ -40,7 +40,11 @@ Author: Marco Lorenzi, [www.glitteringlights.com](https://www.glitteringlights.c
 | `ac/cometplan.asp` | same folder: builds the RTML and imports it into Scheduler |
 | `ac/ngcic.txt` | same folder: NGC/IC deep-sky objects (from OpenNGC) |
 | `ac/site.asp`, `ac/site.txt` | same folder: site location and time zone. `site.txt` is a **sample**, so edit it |
-| `ac/SkyChart/*.txt` | `...\Doc Root\ac\SkyChart\`: star names, constellation lines and boundaries (also used by the Sky Chart tiddler) |
+| `ac/SkyChart/stars.txt` | `...\Doc Root\ac\SkyChart\`: star names and positions (Yale Bright Star Catalogue) |
+| `ac/SkyChart/deep.txt` | same folder: deep-sky objects |
+| `ac/SkyChart/conlines.txt` | same folder: constellation lines |
+| `ac/SkyChart/cnames.txt` | same folder: constellation names |
+| `ac/SkyChart/cbounds.txt` | same folder: constellation boundaries |
 | `scripts/UpdateMPCs.js` | ACP Scripts folder: updates `CometEls.txt` and `MPCORB.dat` and rebuilds the databases |
 | `scripts/UpdateComets.js` | ACP Scripts folder: the same for comets only (quick) |
 | `Sky Events tiddler.txt` | the line to paste into the tiddler |
@@ -95,5 +99,5 @@ Replace the changed files and raise `?v=` in the tiddler line, so the browser lo
 - Code by Marco Lorenzi: MIT, see [LICENSE](LICENSE).
 - `UpdateMPCs.js` / `UpdateComets.js`: versions 1.0.x by Dick Berg, adapted from a script by Brian Sheets. Version 1.1 by Marco Lorenzi.
 - `ngcic.txt`: from [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga, CC BY-SA 4.0.
-- `SkyChart/*.txt`: from Fourmilab [Your Sky](https://github.com/Fourmilab/YourSky) by John Walker, CC BY-SA 4.0.
+- `stars.txt`, `deep.txt`, `conlines.txt`, `cnames.txt`, `cbounds.txt` (in `ac/SkyChart/`, shared with the [Sky Chart](https://github.com/Lorenzi70/ACP-sky-chart) tiddler): from Fourmilab [Your Sky](https://github.com/Fourmilab/YourSky) by John Walker, CC BY-SA 4.0.
 - Comet data: [COBS, Comet Observation Database](https://cobs.si/).
